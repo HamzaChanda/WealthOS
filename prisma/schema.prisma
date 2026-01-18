@@ -1,0 +1,291 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== USER MODEL ====================
+model User {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  email             String   @unique
+  name              String
+  passwordHash      String
+  phone             String?  @unique
+  
+  // Financial Profile
+  monthlySalary     Float    @default(0)
+  annualCTC         Float    @default(0)
+  targetSavingsRate Float    @default(20)
+  sideSavingsGoal   Float    @default(0)
+  careerLevel       String   @default("Junior")
+  careerStartDate   DateTime? @default(now()) // New: Made optional to handle existing nulls
+  
+  // Computed Market Value
+  estimatedMarketValue Float @default(0)
+  percentileSkillRank  Float @default(0) // New: Overall percentile among peers
+  percentileSalaryRank Float @default(0) // New: Salary rank in their market
+  marketPercentile     Float @default(50)// New: Calculated rank (0-100)
+  lastMarketSync       DateTime?         // New: Track when data was last updated
+  lastBenchmarkUpdate  DateTime?
+  
+  taxRate           Float    @default(0) // New: Tax deduction percentage
+  autoCreditSalary  Boolean  @default(false)
+  
+  // Advanced Settings
+  paydayDate        Int      @default(1) // 1-31
+  deductUnpaidLeaves Boolean @default(false)
+  halfDayFactor     Float    @default(0.5) // Deduction multiplier for half-day
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  // Relations
+  transactions      Transaction[]
+  skillLogs         SkillLog[]
+  wishlist          WishlistItem[]
+  workLogs          WorkLog[]
+  savingsGoals      SavingsGoal[]
+  suggestions       AISuggestion[]
+  budgets           Budget[]
+  assets            Asset[]
+}
+
+// ==================== TRANSACTION MODEL ====================
+model Transaction {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @db.ObjectId
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  amount      Float
+  description String
+  category    TransactionCategory
+  type        TransactionType
+  
+  isEssential Boolean  @default(true)
+  
+  projectId   String?  @db.ObjectId
+  effortHours Float?   // New: Hours spent to earn this specific freelance amount
+  
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+}
+
+enum TransactionCategory {
+  SALARY
+  BONUS
+  FREELANCE
+  INVESTMENT_RETURN
+  FOOD
+  TRANSPORT
+  UTILITIES
+  RENT
+  ENTERTAINMENT
+  SHOPPING
+  HEALTHCARE
+  EDUCATION
+  SAVINGS
+  INVESTMENT // Add this for 80C / Tax-saving moves
+  LUXURY
+  SUBSCRIPTION
+  OTHER
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+// ==================== SKILL LOG MODEL ====================
+model SkillLog {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId       String   @db.ObjectId
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  skillName    String
+  category     SkillCategory
+  proficiency  Int      @default(1)
+  hoursLearned Float    @default(0)
+  status       SkillStatus
+  
+  marketValueImpact Float @default(0)
+  
+  startDate    DateTime @default(now())
+  lastUpdated  DateTime @updatedAt
+  
+  @@unique([userId, skillName])
+}
+
+enum SkillCategory {
+  FRONTEND
+  BACKEND
+  DEVOPS
+  DATABASE
+  AI_ML
+  MOBILE
+  DESIGN
+  SOFT_SKILLS
+  MANAGEMENT
+  OTHER
+}
+
+enum SkillStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  MASTERED
+}
+
+// ==================== WISHLIST MODEL ====================
+model WishlistItem {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String   @db.ObjectId
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  itemName       String
+  price          Float
+  priority       Int      @default(3)
+  category       String
+  
+  estimatedDays  Int?
+  estimatedDate  DateTime?
+  targetDate     DateTime? // User's desired purchase date
+  
+  isPurchased    Boolean  @default(false)
+  purchasedAt    DateTime?
+  
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// ==================== WORK LOG MODEL ====================
+model WorkLog {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId           String   @db.ObjectId
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  date             DateTime
+  hoursWorked      Float    @default(8)
+  leaveType        LeaveType?
+  isHalfDay        Boolean  @default(false) // For proportional salary deduction
+  productivityScore Int     @default(7)
+  notes            String?
+  
+  // Task Tracking (for productive leave days)
+  taskTitle        String?  // e.g., "Built Portfolio Website"
+  taskType         TaskType?
+  isProductive     Boolean  @default(false) // Auto-set if taskTitle exists
+  
+  createdAt        DateTime @default(now())
+  
+  @@unique([userId, date])
+}
+
+enum LeaveType {
+  SICK
+  CASUAL
+  VACATION
+  WORK_FROM_HOME
+  HOLIDAY
+}
+
+enum TaskType {
+  PROJECT        // Side projects, personal apps
+  LEARNING       // Courses, tutorials, studying
+  SIDE_HUSTLE    // Freelance, consulting work
+  OPEN_SOURCE    // Contributing to open source
+}
+
+// ==================== SAVINGS GOAL MODEL ====================
+model SavingsGoal {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String   @db.ObjectId
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name          String
+  targetAmount  Float
+  currentAmount Float    @default(0)
+  deadline      DateTime?
+  
+  isCompleted   Boolean  @default(false)
+  completedAt   DateTime?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// ==================== AI SUGGESTION MODEL ====================
+model AISuggestion {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @db.ObjectId
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type        SuggestionType
+  title       String
+  content     String
+  priority    String
+  
+  context     Json
+  
+  isRead      Boolean  @default(false)
+  isDismissed Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+}
+
+enum SuggestionType {
+  SKILL_RECOMMENDATION
+  SPENDING_ALERT
+  SAVINGS_TIP
+  CAREER_ADVICE
+  PROJECT_SUGGESTION
+}
+
+// ==================== BUDGET MODEL ====================
+model Budget {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId         String   @db.ObjectId
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  category       TransactionCategory
+  monthlyLimit   Float
+  spent          Float    @default(0) // Auto-calculated from current month's transactions
+  alertThreshold Float    @default(80) // Alert when spent reaches this % of limit (default 80%)
+  
+  isActive       Boolean  @default(true)
+  
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  @@unique([userId, category])
+}
+
+// ==================== ASSET MODEL ====================
+model Asset {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId          String    @db.ObjectId
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name            String    // e.g., "Company RSUs", "Bitcoin", "Index Fund"
+  type            AssetType
+  value           Float     // Current market value
+  
+  // For Equity/Vesting
+  totalQuantity   Float?
+  vestedQuantity  Float?
+  nextVestingDate DateTime?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+enum AssetType {
+  EQUITY          // RSUs, ESOPs
+  CRYPTO
+  STOCK
+  CASH_EQUIVALENT
+  OTHER
+}
