@@ -2,8 +2,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
-import { SkillValueProjection, SkillInput, SkillProgress, WorkStats, WorkLogInput } from '@/types'
-import { SkillCategory, SkillStatus } from '@prisma/client'
+import { SkillValueProjection, SkillInput, SkillProgress, WorkStats, WorkLogInput, SkillCategory, SkillStatus } from '@/types'
 import { getStartOfMonth, getEndOfMonth } from '@/lib/utils'
 
 // Market value multipliers by skill category (industry estimates)
@@ -15,6 +14,8 @@ const SKILL_VALUE_MULTIPLIERS: Record<SkillCategory, number> = {
     DATABASE: 0.10,
     MOBILE: 0.12,
     MANAGEMENT: 0.18,
+    ENGINEERING_PRACTICES: 0.15,
+    CLOUD: 0.18,
     SOFT_SKILLS: 0.08,
     DESIGN: 0.10,
     OTHER: 0.05
@@ -265,5 +266,96 @@ export async function getWorkStats(userId: string): Promise<WorkStats> {
         avgProductivityScore: avgProductivity,
         attendancePercentage: totalWorkDays > 0 ? Math.round((daysWorked / totalWorkDays) * 100) : 0,
         leavesTaken: workLogs.filter((w: any) => w.leaveType && w.leaveType !== 'WORK_FROM_HOME' && w.leaveType !== 'HOLIDAY').length
+    }
+}
+import { SKILL_TAXONOMY } from '@/lib/constants/skill-taxonomy'
+
+export async function logSkillHours(userId: string, skillName: string, hours: number) {
+    const taxonomySkill = SKILL_TAXONOMY.find(s =>
+        s.name.toLowerCase() === skillName.toLowerCase() ||
+        s.id.toLowerCase() === skillName.toLowerCase()
+    )
+    if (!taxonomySkill) {
+        console.error(`Skill mismatch: ${skillName} not found in taxonomy.`)
+        throw new Error(`The skill "${skillName}" is not recognized in your career roadmap. Please select a valid skill.`)
+    }
+
+    const existingLog = await prisma.skillLog.findFirst({
+        where: { userId, skillName: { equals: skillName, mode: 'insensitive' } }
+    })
+
+    const newHours = (existingLog?.hoursLearned || 0) + hours
+    const proficiency = Math.min(100, Math.round((newHours / taxonomySkill.studyHoursRequired) * 100))
+
+    let status: SkillStatus = 'IN_PROGRESS'
+    if (proficiency >= 100) status = 'MASTERED'
+
+    const marketValueImpact = SKILL_VALUE_MULTIPLIERS[taxonomySkill.category as SkillCategory] * STATUS_MULTIPLIERS[status]
+
+    const updatedLog = await prisma.skillLog.upsert({
+        where: {
+            id: existingLog?.id || 'new-id' // upsert requires a unique filter, using findFirst + upsert is slightly safer with Prisma in some setups but here we use the name check
+        },
+        update: {
+            hoursLearned: newHours,
+            proficiency,
+            status,
+            marketValueImpact,
+            lastUpdated: new Date()
+        },
+        create: {
+            userId,
+            skillName: taxonomySkill.name,
+            category: taxonomySkill.category as SkillCategory,
+            hoursLearned: newHours,
+            proficiency,
+            status,
+            marketValueImpact
+        }
+    })
+
+    revalidatePath('/')
+    revalidatePath('/dashboard/roadmap')
+
+    return {
+        ...updatedLog,
+        celebration: status === 'MASTERED' && existingLog?.status !== 'MASTERED' ? {
+            title: "Skill Mastered! 🏆",
+            message: `You fully mastered ${taxonomySkill.name}. Salary uplift unlocked!`
+        } : undefined
+    }
+}
+
+export async function getQuestData(userId: string) {
+    const activeSkills = await prisma.skillLog.findMany({
+        where: {
+            userId,
+            status: 'IN_PROGRESS'
+        }
+    })
+
+    // Only include skills that exist in our defined taxonomy to prevent crashes
+    const taxonomyNames = new Set(SKILL_TAXONOMY.map(s => s.name.toLowerCase()))
+    const taxonomyIds = new Set(SKILL_TAXONOMY.map(s => s.id.toLowerCase()))
+
+    // Get streak (mocked for now, in a real app we'd check workLogs/skillLogs dates)
+    const recentLogs = await prisma.skillLog.findMany({
+        where: {
+            userId,
+            lastUpdated: {
+                gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+            }
+        }
+    })
+
+    return {
+        activeSkills: activeSkills
+            .filter((s: any) => taxonomyNames.has(s.skillName.toLowerCase()) || taxonomyIds.has(s.skillName.toLowerCase()))
+            .map((s: any) => ({
+                name: s.skillName,
+                progress: s.proficiency,
+                hoursLearned: s.hoursLearned
+            })),
+        streakCount: recentLogs.length > 0 ? 3 : 0 // Mocked streak
     }
 }

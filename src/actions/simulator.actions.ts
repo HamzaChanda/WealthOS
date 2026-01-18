@@ -31,6 +31,19 @@ export async function getSkillImpactSimulation(userId: string, skillName?: strin
         skillName: activeSkill,
         targetItem: user.wishlist[0].itemName,
         ...simulation,
-        message: `Mastering "${activeSkill}" could bring you ${simulation.daysSaved} days closer to your ${user.wishlist[0].itemName}!`
+        message: `Mastering "${activeSkill}" could bring you ${simulation.daysSaved} days closer to your ${user.wishlist[0].itemName}!`,
+        aiInsight: {
+            projectSuggestion: {
+                name: `Advanced ${activeSkill} Dashboard`,
+                description: `Build a real-time monitor using ${activeSkill} principles to prove mastery and increase your market value.`,
+                skills: [activeSkill, "Full Stack", "Architecture"]
+            },
+            savingTip: {
+                tip: `By mastering ${activeSkill}, you're projected to earn ₹${parseFloat(simulation.projectedSalary).toLocaleString()} annually. If you maintain your current lifestyle, you could save an additional ₹${((parseFloat(simulation.projectedSalary) - user.monthlySalary * 12) / 12).toFixed(0)} per month.`,
+                potentialSavings: Math.round((parseFloat(simulation.projectedSalary) - user.monthlySalary * 12) / 12)
+            },
+            studyHoursToEarn: 40,
+            motivationalMessage: `The bridge between your current CTC and the ${user.wishlist[0].itemName} is built with the bricks of "${activeSkill}". Keep pushing.`
+        }
     };
 }

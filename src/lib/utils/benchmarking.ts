@@ -20,9 +20,10 @@ export function calculateMarketStanding(annualCTC: number, skills: any[], startD
     const diffTime = Math.abs(now.getTime() - effectiveStartDate.getTime());
     const diffMonths = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24 * 30)));
 
-    let experienceLabel = `${diffMonths} months`;
+    let experienceLabel = diffMonths === 1 ? "1 month" : `${diffMonths} months`;
     if (diffMonths >= 12) {
-        experienceLabel = `${(diffMonths / 12).toFixed(1)} years`;
+        const years = (diffMonths / 12).toFixed(1);
+        experienceLabel = years === '1.0' ? "1 year" : `${years} years`;
     }
 
     return {

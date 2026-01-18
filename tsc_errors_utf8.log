@@ -1,0 +1,11 @@
+﻿src/actions/onboarding.actions.ts(93,21): error TS2322: Type 'true' is not assignable to type 'never'.
+src/app/dashboard/setup/page.tsx(253,32): error TS7006: Parameter 'val' implicitly has an 'any' type.
+src/app/dashboard/setup/page.tsx(262,32): error TS7006: Parameter 'val' implicitly has an 'any' type.
+src/app/dashboard/setup/page.tsx(271,32): error TS7006: Parameter 'val' implicitly has an 'any' type.
+src/app/dashboard/setup/page.tsx(279,32): error TS7006: Parameter 'val' implicitly has an 'any' type.
+src/app/dashboard/setup/page.tsx(320,32): error TS7006: Parameter 'val' implicitly has an 'any' type.
+src/app/dashboard/setup/page.tsx(329,32): error TS7006: Parameter 'val' implicitly has an 'any' type.
+src/app/dashboard/setup/page.tsx(338,32): error TS7006: Parameter 'val' implicitly has an 'any' type.
+src/app/dashboard/setup/page.tsx(346,32): error TS7006: Parameter 'val' implicitly has an 'any' type.
+src/app/dashboard/setup/page.tsx(390,32): error TS7006: Parameter 'val' implicitly has an 'any' type.
+src/app/dashboard/setup/page.tsx(399,32): error TS7006: Parameter 'val' implicitly has an 'any' type.

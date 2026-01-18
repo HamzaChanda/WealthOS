@@ -62,7 +62,7 @@ export function SkillImpactCard({ data }: SkillImpactCardProps) {
             <div className="p-4 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-between">
                 <div>
                     <span className="text-[10px] uppercase font-bold text-indigo-300 tracking-widest block mb-1">Time Saved</span>
-                    <p className="text-2xl font-black text-white italic">-{data.daysSaved} DAYS</p>
+                    <p className="text-2xl font-black text-white italic">{data.daysSaved} DAYS</p>
                 </div>
                 <Rocket className="w-8 h-8 text-indigo-400 opacity-50" />
             </div>

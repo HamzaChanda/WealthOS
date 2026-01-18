@@ -8,8 +8,9 @@ export type TransactionCategory =
 export type TransactionType = 'INCOME' | 'EXPENSE'
 
 export type SkillCategory =
-    | 'FRONTEND' | 'BACKEND' | 'DEVOPS' | 'DATABASE'
-    | 'AI_ML' | 'MOBILE' | 'DESIGN' | 'SOFT_SKILLS' | 'MANAGEMENT' | 'OTHER'
+    | 'FRONTEND' | 'BACKEND' | 'DEVOPS' | 'DATABASE' | 'CLOUD'
+    | 'AI_ML' | 'MOBILE' | 'DESIGN' | 'SOFT_SKILLS' | 'MANAGEMENT'
+    | 'ENGINEERING_PRACTICES' | 'OTHER'
 
 export type SkillStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'MASTERED'
 
@@ -232,6 +233,60 @@ export interface WeeklySuggestionResponse {
 }
 
 // ==================== CHART DATA TYPES ====================
+// ==================== ROADMAP TYPES ====================
+export interface RoadmapNode {
+    id: string
+    name: string
+    category: SkillCategory
+    status: 'MASTERED' | 'IN_PROGRESS' | 'LOCKED' | 'RECOMMENDED'
+    prerequisites: string[]
+    salaryUplift: number
+    level: number
+    description: string
+    progress: number // 0-100
+}
+
+export interface RoadmapData {
+    nodes: RoadmapNode[]
+    totalPotentialUplift: number
+    nextHighImpactSkill: RoadmapNode | null
+}
+
+export interface ProjectionPoint {
+    month: string
+    netWorth: number
+    salary: number
+    isMilestone?: boolean
+    milestoneName?: string
+}
+
+export interface SimulationScenario {
+    id: string
+    name: string
+    points: ProjectionPoint[]
+    params: SimulationParams
+}
+
+export interface WealthProjectionData {
+    points: ProjectionPoint[]
+    simulatedPoints?: ProjectionPoint[]
+    scenarios?: SimulationScenario[]
+    totalGrowth: number
+    projectedEndBalance: number
+}
+
+export interface SimulationEvent {
+    id: string
+    name: string
+    amount: number
+    monthIndex: number // 0-11
+}
+
+export interface SimulationParams {
+    monthlySpendAdjustment: number // positive for more spending, negative for less
+    oneTimeEvents: SimulationEvent[]
+}
+
 export interface ChartDataPoint {
     date: string
     value: number

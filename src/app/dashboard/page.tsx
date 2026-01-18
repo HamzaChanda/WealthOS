@@ -16,6 +16,15 @@ import { getGapModeAnalytics } from '@/actions/gap.actions'
 import { getArbitrageAnalytics } from '@/actions/arbitrage.actions'
 import { generateBenchmarkReport } from '@/actions/benchmarking.actions'
 import { getPortfolioSummary } from '@/actions/portfolio.actions'
+import { getCareerRoadmap } from '@/actions/roadmap.actions'
+import { getWealthProjection } from '@/actions/projection.actions'
+import { getQuestData } from '@/actions/skills.actions'
+import { getRunwayData } from '@/actions/runway.actions'
+import { generateWeeklyBrief } from '@/actions/coaching.actions'
+import { getMarketPulse } from '@/actions/market.actions'
+import { getTaxOptimizationPlan } from '@/actions/tax-optimizer.actions'
+import { getGoalVelocityData } from '@/actions/goal-velocity.actions'
+import { analyzeSpendingPatterns } from '@/actions/spending-ai.actions'
 import { getStartOfMonth, getEndOfMonth, getRemainingDaysInMonth } from '@/lib/utils'
 
 // ... types ...
@@ -45,7 +54,33 @@ export default async function DashboardPage() {
 
 
 
-    const [safeToSpendData, spendingBreakdown, wishlist, workLogs, healthAlerts, skills, budgetAlerts, correlationData, simulationData, subscriptionReport, taxReport, gapAnalytics, arbitrageAnalytics, benchmarkReport, portfolioData] = await Promise.all([
+    const [
+        safeToSpendData,
+        spendingBreakdown,
+        wishlist,
+        workLogs,
+        healthAlerts,
+        skills,
+        budgetAlerts,
+        correlationData,
+        simulationData,
+        subscriptionReport,
+        taxReport,
+        gapAnalytics,
+        arbitrageAnalytics,
+        benchmarkReport,
+        portfolioData,
+        roadmapData,
+        wealthProjection,
+        questData,
+        userAssets,
+        runwayData,
+        briefData,
+        marketPulse,
+        taxOptimization,
+        goalVelocity,
+        spendingAI
+    ] = await Promise.all([
         calculateSafeToSpend(user.id),
         getSpendingBreakdown(user.id),
         prisma.wishlistItem.findMany({
@@ -70,7 +105,17 @@ export default async function DashboardPage() {
         getGapModeAnalytics(user.id),
         getArbitrageAnalytics(user.id),
         generateBenchmarkReport(user.id),
-        getPortfolioSummary(user.id)
+        getPortfolioSummary(user.id),
+        getCareerRoadmap(user.id),
+        getWealthProjection(user.id),
+        getQuestData(user.id),
+        prisma.asset.findMany({ where: { userId: user.id } }),
+        getRunwayData(user.id),
+        generateWeeklyBrief(user.id),
+        getMarketPulse(user.id),
+        getTaxOptimizationPlan(user.id),
+        getGoalVelocityData(user.id),
+        analyzeSpendingPatterns(user.id)
     ])
 
     // Velocity calculation for wishlist
@@ -107,7 +152,7 @@ export default async function DashboardPage() {
 
     const wishlistData = wishlist.map((item: any) => ({
         id: item.id,
-        name: item.itemName,
+        itemName: item.itemName,
         price: item.price,
         daysRemaining: item.estimatedDays || 0,
         priority: item.priority,
@@ -141,6 +186,16 @@ export default async function DashboardPage() {
             arbitrage={arbitrageAnalytics}
             benchmark={benchmarkReport}
             portfolio={portfolioData}
+            roadmapData={roadmapData}
+            wealthProjection={wealthProjection}
+            questData={questData}
+            initialAssets={userAssets as any}
+            runwayData={runwayData}
+            briefData={briefData}
+            marketPulse={marketPulse}
+            taxOptimization={taxOptimization}
+            goalVelocity={goalVelocity}
+            spendingAI={spendingAI}
         />
     )
 }

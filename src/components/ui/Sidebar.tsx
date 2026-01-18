@@ -2,83 +2,117 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { motion } from 'framer-motion'
 import {
     LayoutDashboard,
     Wallet,
     ShoppingBag,
-    BookOpen,
+    Zap,
     Briefcase,
     BarChart3,
     Settings,
-    Sparkles,
-    DollarSign
+    Target,
+    Map
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Logo } from '@/components/ui/Logo'
 
 const navItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { href: '/dashboard/transactions', label: 'Transactions', icon: Wallet },
-    { href: '/dashboard/budget', label: 'Budget', icon: DollarSign },
-    { href: '/dashboard/wishlist', label: 'Wishlist', icon: ShoppingBag },
-    { href: '/dashboard/skills', label: 'Skills', icon: BookOpen },
-    { href: '/dashboard/work-log', label: 'Work Log', icon: Briefcase },
-    { href: '/dashboard/analytics', label: 'Analytics', icon: BarChart3 },
+    { href: '/dashboard', label: 'Command', icon: LayoutDashboard, gradient: 'from-indigo-500 to-violet-600' },
+    { href: '/dashboard/transactions', label: 'Flow', icon: Wallet, gradient: 'from-emerald-500 to-teal-600' },
+    { href: '/dashboard/budget', label: 'Budget', icon: Target, gradient: 'from-amber-500 to-orange-600' },
+    { href: '/dashboard/wishlist', label: 'Goals', icon: ShoppingBag, gradient: 'from-pink-500 to-rose-600' },
+    { href: '/dashboard/skills', label: 'Skills', icon: Zap, gradient: 'from-cyan-500 to-blue-600' },
+    { href: '/dashboard/work-log', label: 'Work', icon: Briefcase, gradient: 'from-orange-500 to-red-600' },
+    { href: '/dashboard/roadmap', label: 'Roadmap', icon: Map, gradient: 'from-purple-500 to-indigo-600' },
+    { href: '/dashboard/analytics', label: 'Intel', icon: BarChart3, gradient: 'from-violet-500 to-purple-600' },
 ]
 
 export function Sidebar() {
     const pathname = usePathname()
 
     return (
-        <aside className="sidebar-slim group">
+        <aside className="fixed left-0 top-0 h-full w-16 bg-zinc-950/90 backdrop-blur-xl border-r border-white/5 z-50 flex flex-col py-4">
             {/* Logo */}
-            <div className="px-2.5 py-3 mb-6 relative group/logo">
-                <Link href="/dashboard" className="flex items-center gap-3">
-                    <div className="relative">
-                        <div className="absolute inset-0 bg-indigo-500 blur-[6px] opacity-20 group-hover/logo:opacity-50 transition-opacity duration-500" />
-                        <div className="relative w-9 h-9 rounded-xl bg-zinc-900/50 flex items-center justify-center shadow-lg border border-white/5 group-hover/logo:scale-105 transition-transform duration-300">
-                            <Logo size={20} />
-                        </div>
+            <Link href="/dashboard" className="flex justify-center mb-6 group">
+                <div className="relative">
+                    <div className="absolute inset-0 bg-gradient-to-br from-indigo-500 to-emerald-500 blur-xl opacity-40 group-hover:opacity-70 transition-opacity duration-500 rounded-2xl scale-150" />
+                    <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 group-hover:scale-105 transition-transform">
+                        <span className="text-white font-black text-lg">W</span>
                     </div>
-                    <div className="flex flex-col">
-                        <span className="sidebar-label font-bold text-sm tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-white to-slate-400 group-hover/logo:from-emerald-400 group-hover/logo:to-cyan-400 transition-all duration-300">Wealth OS</span>
-                        <span className="sidebar-label text-[10px] text-slate-500 font-medium tracking-widest uppercase">Premium</span>
-                    </div>
-                </Link>
-            </div>
+                </div>
+            </Link>
+
+            {/* Divider */}
+            <div className="mx-4 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent mb-4" />
 
             {/* Navigation */}
-            <nav className="flex-1 space-y-1 px-2">
+            <nav className="flex-1 flex flex-col items-center gap-2 px-2">
                 {navItems.map(item => {
-                    const isActive = pathname === item.href
+                    const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href))
                     const Icon = item.icon
 
                     return (
                         <Link
                             key={item.href}
                             href={item.href}
-                            className={cn(
-                                "flex items-center gap-2 px-2 py-2.5 rounded-lg transition-all duration-200",
-                                isActive
-                                    ? "bg-accent text-foreground"
-                                    : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
-                            )}
+                            className="relative group"
                         >
-                            <Icon className="w-4 h-4 shrink-0" strokeWidth={1.5} />
-                            <span className="sidebar-label text-sm">{item.label}</span>
+                            {/* Tooltip */}
+                            <div className="absolute left-full ml-3 px-3 py-1.5 rounded-lg bg-zinc-900/95 border border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 whitespace-nowrap z-50 shadow-xl">
+                                <span className="text-xs font-bold text-white">{item.label}</span>
+                                <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 w-2 h-2 bg-zinc-900/95 border-l border-b border-white/10 rotate-45" />
+                            </div>
+
+                            {/* Icon Button */}
+                            <motion.div
+                                whileHover={{ scale: 1.1 }}
+                                whileTap={{ scale: 0.95 }}
+                                className={cn(
+                                    "w-11 h-11 rounded-xl flex items-center justify-center transition-all duration-300 relative overflow-hidden",
+                                    isActive
+                                        ? `bg-gradient-to-br ${item.gradient} shadow-lg`
+                                        : "bg-white/5 hover:bg-white/10"
+                                )}
+                            >
+                                {/* Glow effect for active */}
+                                {isActive && (
+                                    <div className={`absolute inset-0 bg-gradient-to-br ${item.gradient} blur-xl opacity-50`} />
+                                )}
+                                <Icon className={cn(
+                                    "w-5 h-5 relative z-10",
+                                    isActive ? "text-white" : "text-zinc-500 group-hover:text-white"
+                                )} strokeWidth={1.5} />
+                            </motion.div>
+
+                            {/* Active dot indicator */}
+                            {isActive && (
+                                <motion.div
+                                    layoutId="activeDot"
+                                    className="absolute -right-2 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-white"
+                                />
+                            )}
                         </Link>
                     )
                 })}
             </nav>
 
+            {/* Divider */}
+            <div className="mx-4 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent my-4" />
+
             {/* Settings */}
-            <div className="p-2 border-t border-border">
-                <Link
-                    href="/dashboard/settings"
-                    className="flex items-center gap-2 px-2 py-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-all"
-                >
-                    <Settings className="w-4 h-4 shrink-0" strokeWidth={1.5} />
-                    <span className="sidebar-label text-sm">Settings</span>
+            <div className="flex justify-center">
+                <Link href="/dashboard/settings" className="relative group">
+                    <div className="absolute left-full ml-3 px-3 py-1.5 rounded-lg bg-zinc-900/95 border border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 whitespace-nowrap z-50 shadow-xl">
+                        <span className="text-xs font-bold text-white">Settings</span>
+                        <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 w-2 h-2 bg-zinc-900/95 border-l border-b border-white/10 rotate-45" />
+                    </div>
+                    <motion.div
+                        whileHover={{ scale: 1.1 }}
+                        whileTap={{ scale: 0.95 }}
+                        className="w-11 h-11 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-all"
+                    >
+                        <Settings className="w-5 h-5 text-zinc-500 group-hover:text-white" strokeWidth={1.5} />
+                    </motion.div>
                 </Link>
             </div>
         </aside>

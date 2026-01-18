@@ -106,8 +106,8 @@ export function calculateDaysDelayed(
     // Guard against zero/negative savings
     if (averageDailySavings <= 0) {
         return {
-            daysDelayed: Infinity,
-            formattedDays: '∞',
+            daysDelayed: 999, // Use a large number instead of Infinity
+            formattedDays: '99+ days',
             impactMessage: targetItem
                 ? `This expense stalls your ${targetItem.itemName} indefinitely.`
                 : 'This expense stalls your goal indefinitely.',
@@ -123,10 +123,15 @@ export function calculateDaysDelayed(
         const hours = Math.round(daysDelayed * 24)
         formattedDays = `${hours}h`
     } else if (daysDelayed >= 30) {
-        const months = (daysDelayed / 30).toFixed(1)
-        formattedDays = `${months} months`
+        const totalMonths = daysDelayed / 30;
+        if (totalMonths >= 12) {
+            const years = totalMonths / 12;
+            formattedDays = `${years.toFixed(1)} year${years === 1 ? '' : 's'}`;
+        } else {
+            formattedDays = `${totalMonths.toFixed(1)} month${totalMonths === 1 ? '' : 's'}`;
+        }
     } else {
-        formattedDays = `${Math.ceil(daysDelayed)} days`
+        formattedDays = `${Math.ceil(daysDelayed)} day${Math.ceil(daysDelayed) === 1 ? '' : 's'}`;
     }
 
     // Determine severity

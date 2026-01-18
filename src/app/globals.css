@@ -231,7 +231,7 @@
 
 /* Main Layout Fixes */
 .main-with-sidebar {
-  @apply ml-14 min-h-screen p-8 bg-zinc-950;
+  @apply ml-16 min-h-screen p-8 bg-zinc-950;
   background-image: radial-gradient(circle at 50% -20%, rgba(16, 185, 129, 0.05), transparent 70%);
 }
 

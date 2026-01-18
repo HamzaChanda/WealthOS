@@ -12,23 +12,25 @@ interface AISuggestionCardProps {
 }
 
 export function AISuggestionCard({ suggestion, onDismiss }: AISuggestionCardProps) {
-    return (
-        <Card className="ai-card border-0">
-            <CardHeader className="pb-2">
-                <CardTitle className="label-muted flex items-center gap-2">
-                    <div className="sparkle-icon">
-                        <Sparkles className="w-3.5 h-3.5" />
-                    </div>
-                    AI Intelligence
-                </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-8 pb-12 text-center">
-                <Sparkles className="w-12 h-12 mx-auto mb-4 opacity-10 text-indigo-400" />
-                <p className="text-sm font-bold text-slate-300">Neural Insights Offline</p>
-                <p className="text-xs text-slate-500 mt-1">Sync your financial data to wake the advisor.</p>
-            </CardContent>
-        </Card>
-    )
+    if (!suggestion) {
+        return (
+            <Card className="ai-card border-0">
+                <CardHeader className="pb-2">
+                    <CardTitle className="label-muted flex items-center gap-2">
+                        <div className="sparkle-icon">
+                            <Sparkles className="w-3.5 h-3.5" />
+                        </div>
+                        AI Intelligence
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-8 pb-12 text-center">
+                    <Sparkles className="w-12 h-12 mx-auto mb-4 opacity-10 text-indigo-400" />
+                    <p className="text-sm font-bold text-slate-300">Neural Insights Offline</p>
+                    <p className="text-xs text-slate-500 mt-1">Sync your financial data to wake the advisor.</p>
+                </CardContent>
+            </Card>
+        )
+    }
 
     const { projectSuggestion, savingTip, studyHoursToEarn, motivationalMessage } = suggestion
 
