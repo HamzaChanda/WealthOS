@@ -36,6 +36,10 @@ import { MarketPulsar } from '@/components/dashboard/MarketPulsar'
 import { TaxShieldAuditor } from '@/components/dashboard/TaxShieldAuditor'
 import { GoalVelocityTracker } from '@/components/dashboard/GoalVelocityTracker'
 import { SpendingPatternAI } from '@/components/dashboard/SpendingPatternAI'
+import { RecurringExpense, WeeklyDigest } from '@/actions/statement-parser.actions'
+import RecurringExpenses from '@/components/dashboard/RecurringExpenses'
+import StatementUpload from '@/components/dashboard/StatementUpload'
+import WeeklyDigestCard from '@/components/dashboard/WeeklyDigestCard'
 
 interface DashboardClientProps {
     userId: string
@@ -73,6 +77,8 @@ interface DashboardClientProps {
     taxOptimization: TaxOptimizationPlan
     goalVelocity: GoalVelocity[]
     spendingAI: SpendingAIAnalysis
+    recurringExpenses: RecurringExpense[]
+    weeklyDigest: WeeklyDigest
 }
 
 export function DashboardClient(props: DashboardClientProps) {
@@ -108,7 +114,9 @@ export function DashboardClient(props: DashboardClientProps) {
         marketPulse,
         taxOptimization,
         goalVelocity,
-        spendingAI
+        spendingAI,
+        recurringExpenses,
+        weeklyDigest
     } = props
 
     const [isImporterOpen, setIsImporterOpen] = useState(false)
@@ -165,7 +173,14 @@ export function DashboardClient(props: DashboardClientProps) {
             {/* ═══════════════════════════════════════════════════════════════════════ */}
             {/* NEURAL COMMAND BRIEF (Agentic Coaching) */}
             {/* ═══════════════════════════════════════════════════════════════════════ */}
-            <CommandBrief brief={briefData} />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2">
+                    <CommandBrief brief={briefData} />
+                </div>
+                <div>
+                    <WeeklyDigestCard digest={weeklyDigest} />
+                </div>
+            </div>
 
             {/* ═══════════════════════════════════════════════════════════════════════ */}
             {/* ZONE 1: COMMAND BAR (Hero Status) */}
@@ -255,6 +270,10 @@ export function DashboardClient(props: DashboardClientProps) {
                     />
                     <GoalVelocityTracker goals={goalVelocity} />
                     <TaxShieldAuditor data={taxOptimization} />
+                    <RecurringExpenses expenses={recurringExpenses} />
+                    <div className="p-6 rounded-3xl premium-glass border border-white/5">
+                        <StatementUpload userId={userId} />
+                    </div>
                 </div>
             </div>
 

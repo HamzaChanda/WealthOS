@@ -25,6 +25,7 @@ import { getMarketPulse } from '@/actions/market.actions'
 import { getTaxOptimizationPlan } from '@/actions/tax-optimizer.actions'
 import { getGoalVelocityData } from '@/actions/goal-velocity.actions'
 import { analyzeSpendingPatterns } from '@/actions/spending-ai.actions'
+import { detectRecurringExpenses, generateWeeklyDigest } from '@/actions/statement-parser.actions'
 import { getStartOfMonth, getEndOfMonth, getRemainingDaysInMonth } from '@/lib/utils'
 
 // ... types ...
@@ -79,7 +80,9 @@ export default async function DashboardPage() {
         marketPulse,
         taxOptimization,
         goalVelocity,
-        spendingAI
+        spendingAI,
+        recurringExpenses,
+        weeklyDigest
     ] = await Promise.all([
         calculateSafeToSpend(user.id),
         getSpendingBreakdown(user.id),
@@ -115,7 +118,9 @@ export default async function DashboardPage() {
         getMarketPulse(user.id),
         getTaxOptimizationPlan(user.id),
         getGoalVelocityData(user.id),
-        analyzeSpendingPatterns(user.id)
+        analyzeSpendingPatterns(user.id),
+        detectRecurringExpenses(user.id),
+        generateWeeklyDigest(user.id)
     ])
 
     // Velocity calculation for wishlist
@@ -196,6 +201,8 @@ export default async function DashboardPage() {
             taxOptimization={taxOptimization}
             goalVelocity={goalVelocity}
             spendingAI={spendingAI}
+            recurringExpenses={recurringExpenses}
+            weeklyDigest={weeklyDigest}
         />
     )
 }
