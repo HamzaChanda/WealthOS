@@ -237,6 +237,7 @@ export function DashboardClient(props: DashboardClientProps) {
                         skillsCompleted={skillsCompleted}
                     />
                     <MarketPulsar data={marketPulse} />
+                    <SpendingPatternAI data={spendingAI} />
                 </div>
 
                 {/* Right Column: Actions & Goals */}
