@@ -12,26 +12,26 @@ import {
     BarChart3,
     Settings,
     Target,
-    Map
+    Map,
+    LogOut
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const navItems = [
-    { href: '/dashboard', label: 'Command', icon: LayoutDashboard, gradient: 'from-indigo-500 to-violet-600' },
-    { href: '/dashboard/transactions', label: 'Flow', icon: Wallet, gradient: 'from-emerald-500 to-teal-600' },
-    { href: '/dashboard/budget', label: 'Budget', icon: Target, gradient: 'from-amber-500 to-orange-600' },
-    { href: '/dashboard/wishlist', label: 'Goals', icon: ShoppingBag, gradient: 'from-pink-500 to-rose-600' },
-    { href: '/dashboard/skills', label: 'Skills', icon: Zap, gradient: 'from-cyan-500 to-blue-600' },
-    { href: '/dashboard/work-log', label: 'Work', icon: Briefcase, gradient: 'from-orange-500 to-red-600' },
-    { href: '/dashboard/roadmap', label: 'Roadmap', icon: Map, gradient: 'from-purple-500 to-indigo-600' },
-    { href: '/dashboard/analytics', label: 'Intel', icon: BarChart3, gradient: 'from-violet-500 to-purple-600' },
-]
+import { navItems } from '@/config/navigation'
+import { logoutAction } from '@/actions/user.actions'
+import { useRouter } from 'next/navigation'
 
 export function Sidebar() {
     const pathname = usePathname()
+    const router = useRouter()
+
+    const handleLogout = async () => {
+        await logoutAction()
+        router.push('/login')
+    }
 
     return (
-        <aside className="fixed left-0 top-0 h-full w-16 bg-zinc-950/90 backdrop-blur-xl border-r border-white/5 z-50 flex flex-col py-4">
+        <aside className="fixed left-0 top-0 h-full w-16 bg-zinc-950/90 backdrop-blur-xl border-r border-white/5 z-50 hidden lg:flex flex-col py-4">
             {/* Logo */}
             <Link href="/dashboard" className="flex justify-center mb-6 group">
                 <div className="relative">
@@ -99,8 +99,8 @@ export function Sidebar() {
             {/* Divider */}
             <div className="mx-4 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent my-4" />
 
-            {/* Settings */}
-            <div className="flex justify-center">
+            {/* Bottom Actions (Settings & Logout) */}
+            <div className="flex flex-col items-center gap-4 mb-2">
                 <Link href="/dashboard/settings" className="relative group">
                     <div className="absolute left-full ml-3 px-3 py-1.5 rounded-lg bg-zinc-900/95 border border-white/10 opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 whitespace-nowrap z-50 shadow-xl">
                         <span className="text-xs font-bold text-white">Settings</span>
@@ -114,6 +114,23 @@ export function Sidebar() {
                         <Settings className="w-5 h-5 text-zinc-500 group-hover:text-white" strokeWidth={1.5} />
                     </motion.div>
                 </Link>
+
+                <button
+                    onClick={handleLogout}
+                    className="relative group"
+                >
+                    <div className="absolute left-full ml-3 px-3 py-1.5 rounded-lg bg-rose-900/95 border border-rose-500/20 opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 whitespace-nowrap z-50 shadow-xl">
+                        <span className="text-xs font-bold text-white">Lock Vault</span>
+                        <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 w-2 h-2 bg-rose-900/95 border-l border-b border-rose-500/20 rotate-45" />
+                    </div>
+                    <motion.div
+                        whileHover={{ scale: 1.1, backgroundColor: 'rgba(244, 63, 94, 0.1)' }}
+                        whileTap={{ scale: 0.95 }}
+                        className="w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center transition-all"
+                    >
+                        <LogOut className="w-5 h-5 text-zinc-500 group-hover:text-rose-400" strokeWidth={1.5} />
+                    </motion.div>
+                </button>
             </div>
         </aside>
     )

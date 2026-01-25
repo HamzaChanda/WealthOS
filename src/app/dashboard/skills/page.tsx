@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { SkillsClient } from './SkillsClient'
+import { getTaxonomyForRole } from '@/lib/constants/skill-taxonomy'
 
 async function getUser() {
     return prisma.user.findFirst({ orderBy: { createdAt: 'desc' } })
@@ -14,5 +15,7 @@ export default async function SkillsPage() {
         orderBy: { lastUpdated: 'desc' }
     })
 
-    return <SkillsClient userId={user.id} skills={skills} />
+    const taxonomy = getTaxonomyForRole(user.careerLevel)
+
+    return <SkillsClient userId={user.id} skills={skills} taxonomy={taxonomy} />
 }

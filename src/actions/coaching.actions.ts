@@ -87,13 +87,13 @@ export async function generateWeeklyBrief(userId: string): Promise<WeeklyBrief> 
     let status: WeeklyBrief['status'] = 'STEADY'
     let statusMessage = "You're maintaining momentum. Keep pushing forward."
 
-    if (runway?.runwayMonths >= 3 && avgProductivity >= 7) {
+    if (runway?.monthsOfRunway >= 3 && avgProductivity >= 7) {
         status = 'OPTIMAL'
         statusMessage = "Your financial shield is strong. This is the perfect window for strategic investments."
-    } else if (runway?.runwayMonths < 1 || avgProductivity < 4) {
+    } else if (runway?.monthsOfRunway < 1 || avgProductivity < 4) {
         status = 'RECOVERY'
         statusMessage = "Focus on stabilization. Cut discretionary spending and rebuild your buffer."
-    } else if (spendingDelta > 20 || runway?.runwayMonths < 2) {
+    } else if (spendingDelta > 20 || runway?.monthsOfRunway < 2) {
         status = 'CAUTION'
         statusMessage = "Warning signs detected. Consider tightening your spending this week."
     }
@@ -128,6 +128,19 @@ export async function generateWeeklyBrief(userId: string): Promise<WeeklyBrief> 
         })
     }
 
+    // Role-Aware Market Standing Insight
+    if (user.careerLevel && roadmap?.totalPotentialUplift > 0) {
+        insights.push({
+            id: 'role-market-pulse',
+            type: 'ACTION',
+            title: `${user.careerLevel} Market Pulse`,
+            description: `You have ₹${(roadmap.totalPotentialUplift / 1000).toFixed(1)}k in unrealized salary uplift for your role. Activating ${roadmap.nextHighImpactSkill?.name || 'next skill'} is the highest ROI move this week.`,
+            ctaLabel: 'Accelerate Core',
+            ctaHref: '/dashboard/roadmap',
+            icon: 'TrendingUp'
+        })
+    }
+
     // Goal proximity milestone
     if (topWishlist && topWishlist.estimatedDays && topWishlist.estimatedDays <= 30) {
         insights.push({
@@ -141,26 +154,13 @@ export async function generateWeeklyBrief(userId: string): Promise<WeeklyBrief> 
         })
     }
 
-    // Skill completion opportunity
-    if (completedSkills.length > 0 && inProgressSkills.length === 0) {
-        insights.push({
-            id: 'skill-start',
-            type: 'ACTION',
-            title: 'Ready for Next Level',
-            description: `You've completed ${completedSkills.length} skills. Start a new skill to maintain your career velocity.`,
-            ctaLabel: 'Browse Skills',
-            ctaHref: '/dashboard/skills',
-            icon: 'BookOpen'
-        })
-    }
-
     // Low runway warning
-    if (runway?.runwayMonths < 2) {
+    if (runway?.monthsOfRunway < 2) {
         insights.push({
             id: 'runway-low',
             type: 'WARNING',
             title: 'Runway Buffer Low',
-            description: `Your emergency buffer is at ${runway?.runwayMonths || 0} months. Consider increasing savings before discretionary spending.`,
+            description: `Your emergency buffer is at ${runway?.monthsOfRunway || 0} months. Consider increasing savings before discretionary spending.`,
             ctaLabel: 'View Budget',
             ctaHref: '/dashboard/budget',
             icon: 'Shield'
@@ -173,7 +173,7 @@ export async function generateWeeklyBrief(userId: string): Promise<WeeklyBrief> 
             id: 'status-quo',
             type: 'ACTION',
             title: 'Maintain Course',
-            description: "You're on track. Continue your current habits and check back next week for new insights.",
+            description: `Continue your ${user.careerLevel} growth trajectory. You're on track.`,
             icon: 'CheckCircle'
         })
     }
@@ -181,7 +181,7 @@ export async function generateWeeklyBrief(userId: string): Promise<WeeklyBrief> 
     return {
         greeting: `Good ${getTimeOfDay()}, ${user.name?.split(' ')[0] || 'Commander'}`,
         status,
-        statusMessage,
+        statusMessage: `Current ${user.careerLevel} Velocity: ${statusMessage}`,
         insights: insights.slice(0, 3), // Limit to 3 insights
         generatedAt: new Date()
     }

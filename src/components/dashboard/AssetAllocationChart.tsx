@@ -38,8 +38,8 @@ export function AssetAllocationChart({ assets, className }: AssetAllocationChart
     )
 
     return (
-        <div className={cn("h-[300px] w-full", className)}>
-            <ResponsiveContainer width="100%" height="100%">
+        <div className={cn("h-[250px] sm:h-[300px] w-full", className)}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} aspect={1.5}>
                 <PieChart>
                     <Pie
                         data={data}

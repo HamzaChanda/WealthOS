@@ -21,6 +21,7 @@ interface WishlistDecisionCardProps {
     paydayDate?: number
     currentLiquidity?: number
     targetDate?: Date | null
+    requiredMonthlySavings?: number
 }
 
 export function WishlistDecisionCard({
@@ -35,7 +36,8 @@ export function WishlistDecisionCard({
     createdAt,
     paydayDate = 7,
     currentLiquidity,
-    targetDate
+    targetDate,
+    requiredMonthlySavings: propRequiredMonthlySavings
 }: WishlistDecisionCardProps) {
     // 1. Base Impact (Ideal Scenario) - without target date
     const impact = calculatePurchaseImpact(itemPrice, monthlyIncome, monthlyExpenses, savingsGoal)
@@ -44,6 +46,9 @@ export function WishlistDecisionCard({
     const targetImpact = targetDate
         ? calculatePurchaseImpact(itemPrice, monthlyIncome, monthlyExpenses, savingsGoal, targetDate)
         : null
+
+    // Use prop if available, otherwise use calculation
+    const effectiveRequiredMonthlySavings = propRequiredMonthlySavings ?? targetImpact?.requiredMonthlySavings ?? 0
 
     // 2. Real-Time Affordability Check
     // If we have actual liquidity data, does it change the status?
@@ -63,14 +68,11 @@ export function WishlistDecisionCard({
             realTimeStatus = 'SCHEDULED' // Or a new status "WAIT_FOR_PAYDAY"
             impact.status = 'SCHEDULED'
             impact.monthsToWait = 1 // Next cycle
-        } else if (currentLiquidity <= 0) {
-            // We are broke this month
-            // Rely on the standard "Scheduled" logic from impact (which uses projected income if current month is negative)
-            // ... actually calculatePurchaseImpact uses 'monthlyIncome - monthlyExpenses' (ideal).
-            // If we want it to react to 'currentLiquidity' being negative...
-            // We should probably rely on the 'Scheduled' logic if defined, or set to Stalled.
-            // But impact.status is based on 'Ideal Surplus' currently (Income - Essential).
-            // Wait, calculatePurchaseImpact takes 'monthlyExpenses'.
+        } else if (currentLiquidity < 0) {
+            // We are in deficit. This is worse than scheduled.
+            realTimeStatus = 'STALLED'
+            impact.status = 'STALLED'
+            impact.monthsToWait = -1
         }
     }
 
@@ -206,7 +208,7 @@ export function WishlistDecisionCard({
                                         ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                                         : "bg-amber-500/10 text-amber-400 border-amber-500/30"
                                 )}>
-                                    {targetImpact.isTargetAchievable ? '✓' : '⚠'} Your Goal: {formattedTargetDate} · Save {formatCurrency(targetImpact.requiredMonthlySavings)}/mo
+                                    {targetImpact.isTargetAchievable ? '✓' : '⚠'} Your Goal: {formattedTargetDate} · Save {formatCurrency(effectiveRequiredMonthlySavings)}/mo
                                 </div>
                             )}
                         </div>
@@ -265,21 +267,31 @@ export function WishlistDecisionCard({
                                 {currentLiquidity !== undefined && currentLiquidity < itemPrice && calculatePurchaseImpact(itemPrice, monthlyIncome, monthlyExpenses, savingsGoal).status === 'SAFE' ? (
                                     <>
                                         <span className="text-amber-400 font-bold">Hold on!</span> You typically can afford this, but your <span className="text-white font-bold">current month's funds are depleted (Overspent by {formatCurrency(Math.abs(currentLiquidity))})</span>.
-                                        <br />Wait for <span className="text-emerald-400 font-bold">Payday ({nextPayday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})</span> to replenish funds.
+                                        <br />Wait for <span className="text-emerald-400 font-bold">Payday ({nextPayday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})</span> to replenish and start saving again.
+                                        <br /><span className="text-[10px] text-slate-500 mt-2 block font-bold text-amber-500 underline underline-offset-4">⚠ Earliest possible buy: {formattedSystemDate}</span>
                                     </>
                                 ) : (
                                     <>
-                                        <span className="text-blue-400 font-bold">Good News!</span> Even though you're currently over-budget by <span className="text-rose-400">{formatCurrency(impact.deficit || 0)}</span>, your recurring income structure allows for recovery.
-                                        <br />You can safely purchase this on <span className="text-emerald-400 font-bold">{formattedSystemDate}</span>.
+                                        <span className="text-blue-400 font-bold">Recovery Mode:</span> You're currently over-budget, but your recurring income structure allows for eventual recovery.
+                                        <br />Earliest purchase date: <span className="text-emerald-400 font-bold">{formattedSystemDate}</span>.
+                                        <br /><span className="text-[10px] text-slate-500 mt-2 block italic text-rose-500/80">⚠ Early purchase is impossible; deficit must be cleared first.</span>
                                     </>
                                 )}
                                 {targetDate && targetImpact && (
                                     <>
                                         <br /><br />
+                                        {currentLiquidity !== undefined && currentLiquidity < 0 ? (
+                                            <span className="text-rose-400 font-bold">Reality Check:</span>
+                                        ) : null}
+                                        {' '}
                                         {targetImpact.isTargetAchievable ? (
-                                            <>✓ Your target of <span className="text-emerald-400 font-bold">{formattedTargetDate}</span> is <span className="text-emerald-400">achievable</span>! Save <span className="text-white font-bold">{formatCurrency(targetImpact.requiredMonthlySavings)}/month</span>.</>
+                                            currentLiquidity !== undefined && currentLiquidity < 0 ? (
+                                                <>Your target of <span className="text-emerald-400 font-bold">{formattedTargetDate}</span> is theoretically achievable (Save <span className="text-white font-bold">{formatCurrency(effectiveRequiredMonthlySavings)}/mo</span>), but <span className="text-rose-400 font-bold">your current overspending of {formatCurrency(Math.abs(currentLiquidity))} is jeopardizing it.</span> Stop non-essential spending immediately.</>
+                                            ) : (
+                                                <>✓ Your target of <span className="text-emerald-400 font-bold">{formattedTargetDate}</span> is <span className="text-emerald-400">achievable</span>! Save <span className="text-white font-bold">{formatCurrency(effectiveRequiredMonthlySavings)}/month</span>.</>
+                                            )
                                         ) : (
-                                            <>⚠ Your target of <span className="text-amber-400">{formattedTargetDate}</span> requires <span className="text-white font-bold">{formatCurrency(targetImpact.requiredMonthlySavings)}/month</span>, which exceeds your available surplus.</>
+                                            <>⚠ Your target of <span className="text-amber-400">{formattedTargetDate}</span> requires <span className="text-white font-bold">{formatCurrency(effectiveRequiredMonthlySavings)}/month</span>, which exceeds your available surplus.</>
                                         )}
                                     </>
                                 )}
@@ -321,15 +333,15 @@ export function WishlistDecisionCard({
                                                 {targetDate < systemCalculatedDate ? (
                                                     // User wants it EARLIER than system date
                                                     <>✓ Your target of <span className="text-emerald-400 font-bold">{formattedTargetDate}</span> is <span className="text-emerald-400">achievable</span>!
-                                                        You need to save <span className="text-white font-bold">{formatCurrency(targetImpact.requiredMonthlySavings)}/month</span> (more than current rate) to get it earlier.</>
+                                                        You need to save <span className="text-white font-bold">{formatCurrency(effectiveRequiredMonthlySavings)}/month</span> (more than current rate) to get it earlier.</>
                                                 ) : (
                                                     // User wants it LATER than system date (or same)
                                                     <>✓ Your target of <span className="text-emerald-400 font-bold">{formattedTargetDate}</span> is <span className="text-emerald-400">easily achievable</span>!
-                                                        You only need <span className="text-white font-bold">{formatCurrency(targetImpact.requiredMonthlySavings)}/month</span> (less than current rate) since you have more time.</>
+                                                        You only need <span className="text-white font-bold">{formatCurrency(effectiveRequiredMonthlySavings)}/month</span> (less than current rate) since you have more time.</>
                                                 )}
                                             </>
                                         ) : (
-                                            <>⚠ Your target of <span className="text-amber-400">{formattedTargetDate}</span> requires <span className="text-white font-bold">{formatCurrency(targetImpact.requiredMonthlySavings)}/month</span>, exceeding available surplus by <span className="text-rose-400">{formatCurrency(targetImpact.requiredMonthlySavings - (monthlyIncome - monthlyExpenses - savingsGoal))}</span>.</>
+                                            <>⚠ Your target of <span className="text-amber-400">{formattedTargetDate}</span> requires <span className="text-white font-bold">{formatCurrency(effectiveRequiredMonthlySavings)}/month</span>, exceeding available surplus by <span className="text-rose-400">{formatCurrency(effectiveRequiredMonthlySavings - (monthlyIncome - monthlyExpenses - savingsGoal))}</span>.</>
                                         )}
                                     </>
                                 )}

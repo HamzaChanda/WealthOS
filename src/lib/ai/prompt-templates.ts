@@ -1,4 +1,4 @@
-import { TransactionCategory, SkillCategory, SkillStatus } from '@prisma/client'
+import { TransactionCategory, SkillCategory, SkillStatus } from '@/types'
 
 interface UserFinancialContext {
     monthlySalary: number

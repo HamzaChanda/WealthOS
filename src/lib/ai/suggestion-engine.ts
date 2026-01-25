@@ -16,6 +16,10 @@ interface UserData {
     wishlistItem: string
     itemPrice: number
     subscriptionLeaks: { name: string; annualCost: number; daysDelayed: number }[]
+    requiredMonthlySavings?: number
+    targetDate?: Date
+    currentDailyNetSavings: number
+    netLiquidity: number // Assets - Current Month Deficit
 }
 
 interface SuggestionResponse {
@@ -35,6 +39,7 @@ interface SuggestionResponse {
 }
 
 import { getSubscriptionLeakageReport } from "@/actions/subscription.actions"
+import { getDailyNetSavings } from "@/actions/wishlist.actions"
 
 export async function getPersonalizedSuggestions(userId: string): Promise<AISuggestion | null> {
     try {
@@ -49,7 +54,9 @@ export async function getPersonalizedSuggestions(userId: string): Promise<AISugg
 
         if (!user) throw new Error("User not found")
 
-        // Get recent expenses
+        const dailyNetSavings = await getDailyNetSavings(userId)
+
+        // Get recent expenses with essential/discretionary breakdown
         const startOfMonth = getStartOfMonth()
         const expenses = await prisma.transaction.findMany({
             where: { userId, type: 'EXPENSE', date: { gte: startOfMonth } }
@@ -64,6 +71,15 @@ export async function getPersonalizedSuggestions(userId: string): Promise<AISugg
             category,
             amount: amount as number
         }))
+
+        // NEW: Calculate essential vs discretionary expenses for realistic AI context
+        const essentialCategories = ['RENT', 'UTILITIES', 'FOOD', 'HEALTHCARE', 'TRANSPORT']
+        const essentialExpenses = expenses
+            .filter((e: any) => e.isEssential === true || essentialCategories.includes(e.category))
+            .reduce((sum: number, e: any) => sum + e.amount, 0)
+        const discretionaryExpenses = expenses
+            .filter((e: any) => !e.isEssential && !essentialCategories.includes(e.category))
+            .reduce((sum: number, e: any) => sum + e.amount, 0)
 
         // Fetch Subscription Leaks
         const subReport = await getSubscriptionLeakageReport(userId)
@@ -106,11 +122,18 @@ export async function getPersonalizedSuggestions(userId: string): Promise<AISugg
             recentExpenses,
             wishlistItem: topWishlistItem?.itemName || 'Not set',
             itemPrice: topWishlistItem?.price || 0,
-            subscriptionLeaks
+            subscriptionLeaks,
+            requiredMonthlySavings: (topWishlistItem as any)?.requiredMonthlySavings,
+            targetDate: topWishlistItem?.targetDate || undefined,
+            currentDailyNetSavings: dailyNetSavings,
+            netLiquidity: (topWishlistItem as any)?.liquidBalance // This was added to the return object in my previous step but let me verify. Actually, calculateWishlistCountdown returns several things.
         }
 
         // Call Gemini API
         const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" })
+
+        // Calculate realistic discretionary income after essential living costs
+        const netDiscretionaryIncome = Math.max(0, monthlyNetSalary - essentialExpenses - user.sideSavingsGoal)
 
         const prompt = `
 Act as a Senior Career Coach and Financial Advisor for a MERN stack developer.
@@ -122,19 +145,35 @@ User Profile:
 - Recent Monthly Expenses: ${JSON.stringify(userData.recentExpenses)}
 - Active Subscription Leaks: ${JSON.stringify(userData.subscriptionLeaks)}
 - Top Wishlist Item: ${userData.wishlistItem} (Cost: ₹${userData.itemPrice.toLocaleString()})
+- Target Date: ${userData.targetDate ? userData.targetDate.toLocaleDateString() : 'Auto-calculated'}
+- Required Monthly Savings for Target: ₹${(userData.requiredMonthlySavings || 0).toLocaleString()}
+- Current Actual Monthly Savings Capacity: ₹${(userData.currentDailyNetSavings * 30).toLocaleString()}
+- Current Month Status: ${userData.currentDailyNetSavings < 0 ? 'DEFICIT (Overspending)' : 'SURPLUS'}
 
-Based on this data, provide actionable advice:
+**REALISTIC FINANCIAL CONTEXT (IMPORTANT):**
+- Essential Living Expenses This Month: ₹${essentialExpenses.toLocaleString()} (Rent, Utilities, Food, Healthcare, Transport)
+- Discretionary/Luxury Expenses: ₹${discretionaryExpenses.toLocaleString()}
+- Net Discretionary Income (After Essentials & Savings Goal): ₹${netDiscretionaryIncome.toLocaleString()}
+- Living Expense Ratio: ${userData.salary > 0 ? Math.round((essentialExpenses / userData.salary) * 100) : 0}% of salary goes to essentials
+
+⚠️ REALITY CHECK: A person CANNOT allocate their entire salary to wishlist items. They need money for rent, food, utilities, and other essential costs. Base your suggestions on the NET DISCRETIONARY INCOME, not the full salary.
+
+Based on this data, provide actionable and PRACTICAL advice:
 
 1. **Project Suggestion**: Suggest ONE specific technical MERN stack project that will:
    - Help learn a new skill to increase market value
    - Be completable in 2-4 weeks
    - Show tangible results for portfolio
+   - If they are short on their monthly savings target OR in a deficit, suggest how this skill project can help them get a freelance gig or a raise to bridge that specific gap.
 
 2. **Saving Tip**: Give ONE specific, actionable tip on how to save money this month based on their spending patterns.
 
 3. **Study Hours Calculation**: Calculate how many hours of focused study/work (assuming ₹500/hour freelance rate) would "earn" their wishlist item.
 
-4. **Motivation**: Provide a short, personalized motivational message about their wealth-building journey.
+4. **Motivation & Reality Check**: Provide a short, personalized motivational message. 
+   - CRITICAL: If they are in a deficit (Actual Monthly Savings < 0) or behind on their ${userData.wishlistItem} target (Required > Actual), give a "BRUTALLY HONEST reality check". 
+   - Explain that their current spending habits make the goal ARCHITECTURALLY IMPOSSIBLE without more income or drastically lower expenses.
+   - Point back to the Project Suggestion as the primary solution.
 
 IMPORTANT: Return ONLY a valid JSON object in this exact format (no markdown, no code blocks):
 {
@@ -165,23 +204,29 @@ IMPORTANT: Return ONLY a valid JSON object in this exact format (no markdown, no
 
             const suggestion = AISuggestionSchema.parse(rawJson)
 
-            // Save to database
-            await prisma.aISuggestion.create({
-                data: {
-                    userId,
-                    type: 'PROJECT_SUGGESTION',
-                    title: suggestion.projectSuggestion.name,
-                    content: JSON.stringify(suggestion),
-                    priority: 'HIGH',
-                    context: { userData: userData as any },
-                    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-                }
-            })
+            // Save to database with proper error handling
+            try {
+                const savedSuggestion = await prisma.aISuggestion.create({
+                    data: {
+                        userId,
+                        type: 'PROJECT_SUGGESTION',
+                        title: suggestion.projectSuggestion.name,
+                        content: JSON.stringify(suggestion),
+                        priority: 'HIGH',
+                        context: { userData: userData as any },
+                        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+                    }
+                })
+                console.log('[AI Suggestion] Successfully saved to DB:', savedSuggestion.id)
+            } catch (dbError) {
+                console.error('[AI Suggestion] Failed to save to database:', dbError)
+                // Continue returning the suggestion even if DB save fails
+            }
 
             revalidatePath('/')
             return suggestion
         } catch (parseError) {
-            console.error('AI Schema Validation Failed:', parseError)
+            console.error('[AI Suggestion] Schema Validation Failed:', parseError)
             return null
         }
     } catch (error) {

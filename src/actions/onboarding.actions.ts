@@ -11,6 +11,7 @@ export interface OnboardingData {
     email: string
     password?: string
     careerLevel: string
+    yearsOfExperience: number
 
     // Step 2: Finance
     monthlySalary: number
@@ -50,6 +51,7 @@ export async function completeOnboarding(data: OnboardingData) {
                 targetSavingsRate: data.targetSavingsRate,
                 sideSavingsGoal: data.sideSavingsGoal,
                 careerLevel: data.careerLevel,
+                yearsOfExperience: data.yearsOfExperience || 0,
             }
 
             if (data.password) {
@@ -68,6 +70,7 @@ export async function completeOnboarding(data: OnboardingData) {
                     targetSavingsRate: data.targetSavingsRate,
                     sideSavingsGoal: data.sideSavingsGoal,
                     careerLevel: data.careerLevel,
+                    yearsOfExperience: data.yearsOfExperience || 0,
                     passwordHash
                 }
             })

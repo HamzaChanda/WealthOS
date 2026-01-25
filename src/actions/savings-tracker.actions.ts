@@ -11,6 +11,9 @@ export interface MonthlySavingsStatus {
     percentageUsed: number  // 0-100%
     status: 'safe' | 'warning' | 'critical' | 'exceeded' // Health indicator
     projectedShortfall: number // If negative, how much over budget
+    // NEW: Realistic expense tracking
+    essentialExpenses: number // Rent, utilities, food, etc.
+    netDiscretionary: number  // What's truly available after essentials
     wishlistImpact: {
         affectedItems: number
         averageDelay: number // Days delayed
@@ -31,7 +34,7 @@ export async function getMonthlySavingsStatus(userId: string): Promise<MonthlySa
     const monthTransactions = await prisma.transaction.findMany({
         where: {
             userId,
-            date: { gte: startOfMonth, lte: now }
+            date: { gte: startOfMonth }
         }
     })
 
@@ -43,21 +46,28 @@ export async function getMonthlySavingsStatus(userId: string): Promise<MonthlySa
         .filter((t: any) => t.type === 'EXPENSE')
         .reduce((sum: number, t: any) => sum + t.amount, 0)
 
-    // Calculate monthly capacity
-    let effectiveMonthlyIncome = monthIncome
-    if (monthIncome === 0) {
-        // Use profile salary
-        const baseSalary = user.monthlySalary ?? 0
-        const taxRate = user.taxRate ?? 0
-        effectiveMonthlyIncome = baseSalary * (1 - taxRate / 100)
-    }
+    // NEW: Calculate essential expenses separately (RENT, UTILITIES, FOOD, HEALTHCARE, TRANSPORT)
+    const essentialCategories = ['RENT', 'UTILITIES', 'FOOD', 'HEALTHCARE', 'TRANSPORT']
+    const essentialExpenses = monthTransactions
+        .filter((t: any) => t.type === 'EXPENSE' && (t.isEssential === true || essentialCategories.includes(t.category)))
+        .reduce((sum: number, t: any) => sum + t.amount, 0)
+
+    // Calculate monthly capacity using ACTUAL current month's income from transactions
+    // This ensures the wishlist budget reflects real income added as transactions
+    const effectiveMonthlyIncome = monthIncome
 
     const sideSavingsGoal = user.sideSavingsGoal ?? 0
+
+    // NEW: Net Discretionary = Income - Essential Expenses - Savings Goal
+    // This is what's TRULY available for wishlist/lifestyle spending
+    const netDiscretionary = Math.max(0, effectiveMonthlyIncome - essentialExpenses - sideSavingsGoal)
+
+    // Capacity now considers essential expenses for realistic planning
     const monthlyCapacity = Math.max(0, effectiveMonthlyIncome - sideSavingsGoal)
 
     // Calculate what's been used (expenses eat into capacity)
     const usedThisMonth = monthExpenses
-    const remaining = Math.max(0, monthlyCapacity - usedThisMonth)
+    const remaining = monthlyCapacity - usedThisMonth // Allow negative to show overspending
     const percentageUsed = monthlyCapacity > 0 ? (usedThisMonth / monthlyCapacity) * 100 : 0
 
     // Determine status
@@ -74,8 +84,8 @@ export async function getMonthlySavingsStatus(userId: string): Promise<MonthlySa
 
     const projectedShortfall = usedThisMonth - monthlyCapacity
 
-    // If over budget, calculate delay
-    const dailyCapacity = monthlyCapacity / 30
+    // If over budget, calculate delay based on net discretionary (realistic daily savings)
+    const dailyCapacity = netDiscretionary / 30
     const delayDays = projectedShortfall > 0 && dailyCapacity > 0
         ? Math.ceil(projectedShortfall / dailyCapacity)
         : 0
@@ -89,9 +99,12 @@ export async function getMonthlySavingsStatus(userId: string): Promise<MonthlySa
         percentageUsed: Math.round(percentageUsed),
         status,
         projectedShortfall,
+        essentialExpenses,
+        netDiscretionary,
         wishlistImpact: {
             affectedItems: activeWishlist.length,
             averageDelay: delayDays
         }
     }
 }
+

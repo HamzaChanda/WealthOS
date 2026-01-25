@@ -99,7 +99,7 @@ export function CommandBrief({ brief, className }: CommandBriefProps) {
                 <div className="flex items-center gap-2 text-zinc-600">
                     <Sparkles className="w-3 h-3" />
                     <span className="text-[9px] font-bold uppercase tracking-widest">
-                        Neural Brief • {new Date(brief.generatedAt).toLocaleDateString()}
+                        Neural Brief • {new Date(brief.generatedAt).toLocaleDateString('en-GB')}
                     </span>
                 </div>
             </div>

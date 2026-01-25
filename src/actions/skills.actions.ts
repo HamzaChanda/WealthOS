@@ -5,28 +5,57 @@ import { revalidatePath } from 'next/cache'
 import { SkillValueProjection, SkillInput, SkillProgress, WorkStats, WorkLogInput, SkillCategory, SkillStatus } from '@/types'
 import { getStartOfMonth, getEndOfMonth } from '@/lib/utils'
 
-// Market value multipliers by skill category (industry estimates)
-const SKILL_VALUE_MULTIPLIERS: Record<SkillCategory, number> = {
-    AI_ML: 0.20,
-    BACKEND: 0.15,
-    FRONTEND: 0.12,
-    DEVOPS: 0.15,
-    DATABASE: 0.10,
-    MOBILE: 0.12,
-    MANAGEMENT: 0.18,
-    ENGINEERING_PRACTICES: 0.15,
-    CLOUD: 0.18,
-    SOFT_SKILLS: 0.08,
-    DESIGN: 0.10,
-    OTHER: 0.05
+import { getTaxonomyForRole, SkillNodeData } from '@/lib/constants/skill-taxonomy'
+
+const STATUS_MULTIPLIERS: Record<string, number> = {
+    'NOT_STARTED': 0,
+    'IN_PROGRESS': 0.3,
+    'COMPLETED': 0.8,
+    'MASTERED': 1.0
 }
 
-// Status multipliers (how much of the potential is realized)
-const STATUS_MULTIPLIERS: Record<SkillStatus, number> = {
-    NOT_STARTED: 0,
-    IN_PROGRESS: 0.3,
-    COMPLETED: 0.7,
-    MASTERED: 1.0
+/**
+ * Regional Multipliers for Localized Ranking (India Focus)
+ */
+const REGIONAL_MULTIPLIERS: Record<string, number> = {
+    'Mumbai': 1.1,
+    'Bangalore': 1.1,
+    'Bengaluru': 1.1,
+    'Delhi': 1.05,
+    'Hyderabad': 1.0,
+    'Pune': 1.0,
+    'Chennai': 0.95,
+    'Gurgaon': 1.05,
+    'Noida': 1.0,
+    'DEFAULT': 0.85 // Tier 2/3
+}
+
+/**
+ * Experience Benchmarks per Role (Annual CTC in INR)
+ */
+const ROLE_BENCHMARKS: Record<string, any> = {
+    'Software Engineer': {
+        ranges: [
+            { yrs: 0, min: 400000, avg: 700000, max: 1200000 },
+            { yrs: 2, min: 1000000, avg: 1600000, max: 2800000 },
+            { yrs: 5, min: 2500000, avg: 3800000, max: 6500000 },
+            { yrs: 10, min: 6000000, avg: 8500000, max: 15000000 }
+        ]
+    },
+    'Business Owner': {
+        ranges: [
+            { yrs: 0, min: 500000, avg: 1000000, max: 3000000 },
+            { yrs: 3, min: 2000000, avg: 5000000, max: 15000000 },
+            { yrs: 7, min: 10000000, avg: 25000000, max: 80000000 }
+        ]
+    },
+    'Doctor': {
+        ranges: [
+            { yrs: 0, min: 800000, avg: 1200000, max: 2000000 },
+            { yrs: 5, min: 2500000, avg: 4500000, max: 8000000 },
+            { yrs: 12, min: 7000000, avg: 12000000, max: 30000000 }
+        ]
+    }
 }
 
 export async function calculateSkillValueProjection(userId: string): Promise<SkillValueProjection> {
@@ -40,29 +69,51 @@ export async function calculateSkillValueProjection(userId: string): Promise<Ski
 
     if (!user) throw new Error('User not found')
 
-    const currentMarketValue = user.annualCTC || user.monthlySalary * 12
+    const taxonomy = getTaxonomyForRole(user.careerLevel)
+    const currentAnnualCTC = user.annualCTC || user.monthlySalary * 12
+
+    // --- Neural Market Ranking (Localized) ---
+    const city = (user as any).lastLocation?.split(',')[0].trim() || 'DEFAULT'
+    const regionalMultiplier = REGIONAL_MULTIPLIERS[city] || REGIONAL_MULTIPLIERS['DEFAULT']
+
+    const roleConfig = ROLE_BENCHMARKS[user.careerLevel] || ROLE_BENCHMARKS['Software Engineer'] // Default to Engineer for curves
+    const yrs = (user as any).yearsOfExperience || 0
+
+    // Find closest range based on years
+    const benchmarkRange = [...roleConfig.ranges].reverse().find(r => yrs >= r.yrs) || roleConfig.ranges[0]
+    const adjustedAvg = benchmarkRange.avg * regionalMultiplier
+    const adjustedMax = benchmarkRange.max * regionalMultiplier
+
+    // Calculate Percentiles
+    const salaryPercentile = Math.min(99, Math.max(1, Math.round((currentAnnualCTC / adjustedAvg) * 50)))
+    const marketPercentile = Math.min(99, Math.max(1, Math.round((currentAnnualCTC / adjustedMax) * 100)))
+
     let totalPotentialIncrease = 0
     const recommendations: string[] = []
 
-    // Calculate potential from skills
-    for (const skill of user.skillLogs) {
-        const categoryMultiplier = SKILL_VALUE_MULTIPLIERS[skill.category as SkillCategory]
-        const statusMultiplier = STATUS_MULTIPLIERS[skill.status as SkillStatus]
-        const skillContribution = currentMarketValue * categoryMultiplier * statusMultiplier
+    // Calculate potential from skills based on taxonomy
+    for (const userSkill of user.skillLogs) {
+        const taxonomyNode = taxonomy.find(n =>
+            n.name.toLowerCase() === userSkill.skillName.toLowerCase() ||
+            n.id.toLowerCase() === userSkill.skillName.toLowerCase()
+        )
 
-        totalPotentialIncrease += skillContribution
+        if (taxonomyNode) {
+            const statusMultiplier = STATUS_MULTIPLIERS[userSkill.status] || 0
+            const skillContribution = taxonomyNode.salaryUplift * statusMultiplier
+            totalPotentialIncrease += skillContribution
 
-        // Generate recommendations for in-progress skills
-        if (skill.status === 'IN_PROGRESS') {
-            recommendations.push(
-                `Complete "${skill.skillName}" to unlock ${(categoryMultiplier * 100).toFixed(0)}% salary potential`
-            )
+            if (userSkill.status === 'IN_PROGRESS') {
+                recommendations.push(
+                    `Master "${userSkill.skillName}" to unlock ₹${taxonomyNode.salaryUplift.toLocaleString()} annual uplift`
+                )
+            }
         }
     }
 
-    const projectedMarketValue = currentMarketValue + totalPotentialIncrease
-    const percentageIncrease = currentMarketValue > 0
-        ? (totalPotentialIncrease / currentMarketValue) * 100
+    const projectedMarketValue = currentAnnualCTC + totalPotentialIncrease
+    const percentageIncrease = currentAnnualCTC > 0
+        ? (totalPotentialIncrease / currentAnnualCTC) * 100
         : 0
 
     // Calculate time to reach wishlist goal
@@ -82,30 +133,26 @@ export async function calculateSkillValueProjection(userId: string): Promise<Ski
         }
     }
 
-    // Add skill recommendations
-    if (user.skillLogs.length === 0) {
-        recommendations.push('Start logging skills to unlock market value projections')
-    }
+    // Add general recommendations from taxonomy
+    const masteredNames = new Set(user.skillLogs.filter(s => s.status === 'MASTERED').map(s => s.skillName.toLowerCase()))
+    const recommendedNodes = taxonomy.filter(n => !masteredNames.has(n.name.toLowerCase())).slice(0, 3)
 
-    const highValueCategories = ['AI_ML', 'BACKEND', 'DEVOPS', 'MANAGEMENT'] as SkillCategory[]
-    const userCategories = user.skillLogs.map((s: any) => s.category)
+    recommendedNodes.forEach(node => {
+        recommendations.push(`Skill Up: Acquire "${node.name}" for ₹${node.salaryUplift.toLocaleString()} impact`)
+    })
 
-    for (const category of highValueCategories) {
-        if (!userCategories.includes(category)) {
-            recommendations.push(
-                `Learn ${category.replace('_', ' ')} skills for up to ${(SKILL_VALUE_MULTIPLIERS[category] * 100).toFixed(0)}% value increase`
-            )
-        }
-    }
-
-    // Update user's estimated market value
+    // Update user's estimated market value and ranking parameters
     await prisma.user.update({
         where: { id: userId },
-        data: { estimatedMarketValue: projectedMarketValue }
+        data: {
+            estimatedMarketValue: projectedMarketValue,
+            marketPercentile: marketPercentile,
+            percentileSalaryRank: salaryPercentile
+        }
     })
 
     return {
-        currentMarketValue,
+        currentMarketValue: currentAnnualCTC,
         projectedMarketValue,
         percentageIncrease,
         timeToGoalWithRaise,
@@ -129,8 +176,8 @@ export async function addOrUpdateSkill(userId: string, input: SkillInput): Promi
             data: {
                 proficiency: input.proficiency,
                 hoursLearned: { increment: input.hoursLearned },
-                status: input.status,
-                category: input.category
+                status: input.status as any,
+                category: input.category as any
             }
         })
     } else {
@@ -138,15 +185,22 @@ export async function addOrUpdateSkill(userId: string, input: SkillInput): Promi
             data: {
                 userId,
                 skillName: input.skillName,
-                category: input.category,
+                category: input.category as any,
                 proficiency: input.proficiency,
                 hoursLearned: input.hoursLearned,
-                status: input.status
+                status: input.status as any
             }
         })
     }
 
-    const marketValueImpact = SKILL_VALUE_MULTIPLIERS[skill.category as SkillCategory] * STATUS_MULTIPLIERS[skill.status as SkillStatus]
+    // Fetch user for dynamic multiplier
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { careerLevel: true, annualCTC: true } })
+    const taxonomy = getTaxonomyForRole(user?.careerLevel || 'Junior')
+    const taxonomyNode = taxonomy.find(n => n.name.toLowerCase() === skill.skillName.toLowerCase())
+
+    const marketValueImpact = taxonomyNode
+        ? (taxonomyNode.salaryUplift / (user?.annualCTC || 1)) * STATUS_MULTIPLIERS[skill.status]
+        : 0
 
     // Update market value impact
     await prisma.skillLog.update({
@@ -157,7 +211,6 @@ export async function addOrUpdateSkill(userId: string, input: SkillInput): Promi
     revalidatePath('/skills')
     revalidatePath('/')
 
-    const user = await prisma.user.findUnique({ where: { id: userId } })
     const potentialSalaryIncrease = (user?.annualCTC || 0) * marketValueImpact
 
     return {
@@ -268,48 +321,50 @@ export async function getWorkStats(userId: string): Promise<WorkStats> {
         leavesTaken: workLogs.filter((w: any) => w.leaveType && w.leaveType !== 'WORK_FROM_HOME' && w.leaveType !== 'HOLIDAY').length
     }
 }
-import { SKILL_TAXONOMY } from '@/lib/constants/skill-taxonomy'
 
 export async function logSkillHours(userId: string, skillName: string, hours: number) {
-    const taxonomySkill = SKILL_TAXONOMY.find(s =>
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { careerLevel: true, annualCTC: true } })
+    const taxonomy = getTaxonomyForRole(user?.careerLevel || 'Junior')
+
+    const taxonomySkill = taxonomy.find(s =>
         s.name.toLowerCase() === skillName.toLowerCase() ||
         s.id.toLowerCase() === skillName.toLowerCase()
     )
     if (!taxonomySkill) {
-        console.error(`Skill mismatch: ${skillName} not found in taxonomy.`)
+        console.error(`Skill mismatch: ${skillName} not found in taxonomy for role ${user?.careerLevel}.`)
         throw new Error(`The skill "${skillName}" is not recognized in your career roadmap. Please select a valid skill.`)
     }
 
     const existingLog = await prisma.skillLog.findFirst({
-        where: { userId, skillName: { equals: skillName, mode: 'insensitive' } }
+        where: { userId, skillName: { equals: taxonomySkill.name, mode: 'insensitive' } }
     })
 
     const newHours = (existingLog?.hoursLearned || 0) + hours
     const proficiency = Math.min(100, Math.round((newHours / taxonomySkill.studyHoursRequired) * 100))
 
-    let status: SkillStatus = 'IN_PROGRESS'
+    let status = 'IN_PROGRESS'
     if (proficiency >= 100) status = 'MASTERED'
 
-    const marketValueImpact = SKILL_VALUE_MULTIPLIERS[taxonomySkill.category as SkillCategory] * STATUS_MULTIPLIERS[status]
+    const marketValueImpact = (taxonomySkill.salaryUplift / (user?.annualCTC || 1)) * STATUS_MULTIPLIERS[status]
 
     const updatedLog = await prisma.skillLog.upsert({
         where: {
-            id: existingLog?.id || 'new-id' // upsert requires a unique filter, using findFirst + upsert is slightly safer with Prisma in some setups but here we use the name check
+            id: existingLog?.id || 'new-id'
         },
         update: {
             hoursLearned: newHours,
             proficiency,
-            status,
+            status: status as any,
             marketValueImpact,
             lastUpdated: new Date()
         },
         create: {
             userId,
             skillName: taxonomySkill.name,
-            category: taxonomySkill.category as SkillCategory,
+            category: taxonomySkill.category as any,
             hoursLearned: newHours,
             proficiency,
-            status,
+            status: status as any,
             marketValueImpact
         }
     })
@@ -327,6 +382,9 @@ export async function logSkillHours(userId: string, skillName: string, hours: nu
 }
 
 export async function getQuestData(userId: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { careerLevel: true } })
+    const taxonomy = getTaxonomyForRole(user?.careerLevel || 'Junior')
+
     const activeSkills = await prisma.skillLog.findMany({
         where: {
             userId,
@@ -334,11 +392,10 @@ export async function getQuestData(userId: string) {
         }
     })
 
-    // Only include skills that exist in our defined taxonomy to prevent crashes
-    const taxonomyNames = new Set(SKILL_TAXONOMY.map(s => s.name.toLowerCase()))
-    const taxonomyIds = new Set(SKILL_TAXONOMY.map(s => s.id.toLowerCase()))
+    const taxonomyIds = new Set(taxonomy.map(s => s.id.toLowerCase()))
+    const taxonomyNames = new Set(taxonomy.map(s => s.name.toLowerCase()))
 
-    // Get streak (mocked for now, in a real app we'd check workLogs/skillLogs dates)
+    // Get streak
     const recentLogs = await prisma.skillLog.findMany({
         where: {
             userId,
@@ -356,6 +413,7 @@ export async function getQuestData(userId: string) {
                 progress: s.proficiency,
                 hoursLearned: s.hoursLearned
             })),
-        streakCount: recentLogs.length > 0 ? 3 : 0 // Mocked streak
+        streakCount: recentLogs.length > 0 ? 3 : 0
     }
 }
+

@@ -123,16 +123,27 @@ export function BudgetClient({ userId, budgets, summary }: BudgetClientProps) {
     }
 
     return (
-        <div className="main-with-sidebar space-y-8">
+        <div className="main-with-sidebar space-y-8 pb-10">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-xl font-medium">Budget Management</h1>
                     <p className="text-sm text-muted-foreground">
                         Track and control your spending by category
                     </p>
                 </div>
-                <Button onClick={() => { setEditingBudget(null); setShowForm(true) }} size="sm" disabled={availableCategories.length === 0}>
+                <Button
+                    onClick={() => {
+                        if (availableCategories.length > 0) {
+                            setCategory(availableCategories[0]);
+                        }
+                        setEditingBudget(null);
+                        setShowForm(true);
+                    }}
+                    size="sm"
+                    disabled={availableCategories.length === 0}
+                    className="w-full md:w-auto"
+                >
                     <Plus className="w-4 h-4 mr-1" /> Add Budget
                 </Button>
             </div>

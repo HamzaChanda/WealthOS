@@ -22,9 +22,18 @@ interface TransactionFormProps {
     }) => Promise<void>
     onClose?: () => void
     monthlySalary?: number
+    initialData?: {
+        id?: string
+        amount: number
+        description: string
+        category: TransactionCategory
+        type: TransactionType
+        isEssential: boolean
+        date: Date
+    }
 }
 
-export function TransactionForm({ onSubmit, onClose, monthlySalary = 0 }: TransactionFormProps) {
+export function TransactionForm({ onSubmit, onClose, monthlySalary = 0, initialData }: TransactionFormProps) {
     const {
         register,
         handleSubmit,
@@ -35,10 +44,13 @@ export function TransactionForm({ onSubmit, onClose, monthlySalary = 0 }: Transa
     } = useForm<TransactionFormData>({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         resolver: zodResolver(transactionSchema) as any,
-        defaultValues: {
+        defaultValues: initialData ? {
+            ...initialData,
+            date: new Date(initialData.date)
+        } : {
             type: 'EXPENSE',
             category: 'FOOD',
-            isEssential: true,
+            isEssential: false,
             date: new Date(),
             amount: undefined,
             description: '',
@@ -74,6 +86,13 @@ export function TransactionForm({ onSubmit, onClose, monthlySalary = 0 }: Transa
         }
     }, [type, setValue])
 
+    // Auto-toggle essential for luxury/entertainment
+    useEffect(() => {
+        if (category === 'LUXURY' || category === 'ENTERTAINMENT' || category === 'SHOPPING') {
+            setValue('isEssential', false)
+        }
+    }, [category, setValue])
+
     const onFormSubmit = async (data: TransactionFormData) => {
         try {
             await onSubmit({
@@ -86,7 +105,7 @@ export function TransactionForm({ onSubmit, onClose, monthlySalary = 0 }: Transa
                 effortHours: data.category === 'FREELANCE' ? data.effortHours : undefined
             })
 
-            toast.success('Transaction added successfully', {
+            toast.success(`Transaction ${initialData ? 'updated' : 'added'} successfully`, {
                 description: `${data.type === 'INCOME' ? '+' : '-'}₹${data.amount.toLocaleString()} - ${data.description}`,
                 duration: 4000,
             })
@@ -94,7 +113,7 @@ export function TransactionForm({ onSubmit, onClose, monthlySalary = 0 }: Transa
             reset()
             onClose?.()
         } catch (error) {
-            toast.error('Failed to add transaction', {
+            toast.error(`Failed to ${initialData ? 'update' : 'add'} transaction`, {
                 description: error instanceof Error ? error.message : 'Please try again',
                 duration: 5000,
             })
@@ -104,7 +123,7 @@ export function TransactionForm({ onSubmit, onClose, monthlySalary = 0 }: Transa
     return (
         <div className="glass-card p-6">
             <div className="flex items-center justify-between mb-6">
-                <h2 className="text-lg font-semibold">Add Transaction</h2>
+                <h2 className="text-lg font-semibold">{initialData ? 'Edit' : 'Add'} Transaction</h2>
                 {onClose && (
                     <button onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text-primary)]">
                         <X className="w-5 h-5" />
@@ -307,7 +326,10 @@ export function TransactionForm({ onSubmit, onClose, monthlySalary = 0 }: Transa
                     disabled={isSubmitting}
                     className="btn-primary w-full"
                 >
-                    {isSubmitting ? 'Adding...' : `Add ${type === 'INCOME' ? 'Income' : 'Expense'}`}
+                    {isSubmitting
+                        ? (initialData ? 'Updating...' : 'Adding...')
+                        : (initialData ? 'Update Transaction' : `Add ${type === 'INCOME' ? 'Income' : 'Expense'}`)
+                    }
                 </button>
             </form>
         </div>

@@ -7,12 +7,8 @@ export type TransactionCategory =
 
 export type TransactionType = 'INCOME' | 'EXPENSE'
 
-export type SkillCategory =
-    | 'FRONTEND' | 'BACKEND' | 'DEVOPS' | 'DATABASE' | 'CLOUD'
-    | 'AI_ML' | 'MOBILE' | 'DESIGN' | 'SOFT_SKILLS' | 'MANAGEMENT'
-    | 'ENGINEERING_PRACTICES' | 'OTHER'
-
-export type SkillStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'MASTERED'
+export type SkillCategory = string
+export type SkillStatus = string
 
 export type LeaveType = 'SICK' | 'CASUAL' | 'VACATION' | 'WORK_FROM_HOME' | 'HOLIDAY'
 
@@ -83,14 +79,21 @@ export interface SpendingBreakdown {
 
 // ==================== WISHLIST TYPES ====================
 export interface WishlistCalculation {
+    id: string
     itemId: string
     itemName: string
     price: number
     priority: number
     estimatedDays: number
-    estimatedDate: Date
+    estimatedDate: Date | null
     dailyNetSavings: number
     progressPercentage: number
+    requiredMonthlySavings?: number
+    // Fields to match WishlistItem
+    category: string
+    isPurchased: boolean
+    createdAt: Date
+    targetDate: Date | null
 }
 
 export interface OpportunityCostResult {

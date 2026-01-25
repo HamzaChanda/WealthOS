@@ -13,7 +13,7 @@ model User {
   email             String   @unique
   name              String
   passwordHash      String
-  phone             String?  @unique
+  phone             String?
   
   // Financial Profile
   monthlySalary     Float    @default(0)
@@ -21,6 +21,7 @@ model User {
   targetSavingsRate Float    @default(20)
   sideSavingsGoal   Float    @default(0)
   careerLevel       String   @default("Junior")
+  yearsOfExperience Float    @default(0)     // New: Total professional seasoned years
   careerStartDate   DateTime? @default(now()) // New: Made optional to handle existing nulls
   
   // Computed Market Value
@@ -42,6 +43,11 @@ model User {
   
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
+  
+  // Neural Geo-Intelligence
+  lastIp            String?
+  lastLocation      String?
+  lastState         String?
   
   // Relations
   transactions      Transaction[]
@@ -106,10 +112,10 @@ model SkillLog {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   
   skillName    String
-  category     SkillCategory
+  category     String
   proficiency  Int      @default(1)
   hoursLearned Float    @default(0)
-  status       SkillStatus
+  status       String
   
   marketValueImpact Float @default(0)
   

@@ -1,21 +1,29 @@
-'use server'
-
 import { prisma } from '@/lib/prisma'
-import { SKILL_TAXONOMY } from '@/lib/constants/skill-taxonomy'
-import { RoadmapData, RoadmapNode, SkillStatus } from '@/types'
+import { getTaxonomyForRole } from '@/lib/constants/skill-taxonomy'
+import { RoadmapData, RoadmapNode } from '@/types'
 
 export async function getCareerRoadmap(userId: string): Promise<RoadmapData> {
     try {
-        // 1. Fetch user's current skills
+        // 1. Fetch user and their current skills
+        const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { careerLevel: true }
+        })
+
+        if (!user) throw new Error('User not found')
+
         const userSkills = await prisma.skillLog.findMany({
             where: { userId }
         })
 
+        // 2. Fetch the correct taxonomy for the user's role
+        const taxonomy = getTaxonomyForRole(user.careerLevel)
+
         // Map skills to a dictionary for O(1) lookup
         const skillMap = new Map<string, any>(userSkills.map((s: any) => [s.skillName.toLowerCase(), s]))
 
-        // 2. Map taxonomy to user progress
-        const nodes: RoadmapNode[] = SKILL_TAXONOMY.map(baseSkill => {
+        // 3. Map taxonomy to user progress
+        const nodes: RoadmapNode[] = taxonomy.map(baseSkill => {
             const userSkill = skillMap.get(baseSkill.name.toLowerCase()) ||
                 skillMap.get(baseSkill.id.toLowerCase())
 
@@ -35,7 +43,7 @@ export async function getCareerRoadmap(userId: string): Promise<RoadmapData> {
             } else {
                 // Check if prerequisites are met
                 const allPrereqsMet = baseSkill.prerequisites.every(prereqId => {
-                    const prereqNode = SKILL_TAXONOMY.find(n => n.id === prereqId)
+                    const prereqNode = taxonomy.find(n => n.id === prereqId)
                     if (!prereqNode) return true
                     const userPrereq = skillMap.get(prereqNode.name.toLowerCase()) ||
                         skillMap.get(prereqNode.id.toLowerCase())
@@ -54,12 +62,12 @@ export async function getCareerRoadmap(userId: string): Promise<RoadmapData> {
             }
         })
 
-        // 3. Calculate total potential uplift from LOCKED/RECOMMENDED skills
+        // 4. Calculate total potential uplift from LOCKED/RECOMMENDED skills
         const totalPotentialUplift = nodes
             .filter(n => n.status !== 'MASTERED')
             .reduce((acc, curr) => acc + curr.salaryUplift, 0)
 
-        // 4. Find next high impact skill (highest uplift among RECOMMENDED)
+        // 5. Find next high impact skill (highest uplift among RECOMMENDED)
         const recommended = nodes.filter(n => n.status === 'RECOMMENDED')
         const nextHighImpactSkill = recommended.length > 0
             ? recommended.reduce((prev, current) => (prev.salaryUplift > current.salaryUplift) ? prev : current)

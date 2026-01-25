@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { AssetType } from '@prisma/client'
+import { calculateWishlistCountdown } from './wishlist.actions'
 
 export async function getAssets(userId: string) {
     const assets = await prisma.asset.findMany({
@@ -37,6 +38,11 @@ export async function upsertAsset(userId: string, data: {
 
     revalidatePath('/')
     revalidatePath('/dashboard')
+
+    // Update wishlist since balance changed
+    await calculateWishlistCountdown(userId)
+    revalidatePath('/dashboard/wishlist')
+
     return asset
 }
 
@@ -46,6 +52,10 @@ export async function deleteAsset(userId: string, assetId: string) {
     })
     revalidatePath('/')
     revalidatePath('/dashboard')
+
+    // Update wishlist since balance changed
+    await calculateWishlistCountdown(userId)
+    revalidatePath('/dashboard/wishlist')
 }
 
 export async function getTotalAssetValue(userId: string) {

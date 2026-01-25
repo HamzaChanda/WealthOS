@@ -382,8 +382,17 @@ export async function generateWeeklyDigest(userId: string): Promise<WeeklyDigest
         .slice(0, 3)
 
     // Get user data for runway calculation
-    const user = await prisma.user.findUnique({ where: { id: userId } })
-    const liquidAssets = user?.liquidAssets || 0
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { assets: true }
+    })
+
+    // Calculate liquid assets (Cash + 50% of liquid investments)
+    const liquidAssets = user?.assets.reduce((acc, asset) => {
+        if (asset.type === 'CASH_EQUIVALENT') return acc + asset.value
+        if (asset.type === 'CRYPTO' || asset.type === 'STOCK') return acc + (asset.value * 0.5)
+        return acc
+    }, 0) || 0
     const monthlyExpenses = (totalExpenses / 7) * 30
     const currentRunway = monthlyExpenses > 0 ? liquidAssets / monthlyExpenses : 12
 

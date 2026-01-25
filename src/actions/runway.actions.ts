@@ -34,7 +34,7 @@ export async function getRunwayData(userId: string) {
     }, 0)
 
     // 3. Calculate Runway
-    const monthsOfRunway = liquidAssets / avgMonthlyBurn
+    const monthsOfRunway = avgMonthlyBurn > 0 ? (liquidAssets / avgMonthlyBurn) : 0
 
     // 4. Determine Stability Tier
     let stabilityTier = 'VULNERABLE'

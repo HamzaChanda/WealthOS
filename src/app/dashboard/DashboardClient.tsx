@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts'
 import { FinancialHealthCard } from '@/components/dashboard/FinancialHealthCard'
 import { AISuggestionCard } from '@/components/dashboard/AISuggestionCard'
 import { OpportunityCostAlert } from '@/components/dashboard/OpportunityCostAlert'
@@ -22,9 +23,10 @@ import { AssetAllocationChart } from '@/components/dashboard/AssetAllocationChar
 import { DecisionHub } from '@/components/dashboard/DecisionHub'
 import { RunwayMeter } from '@/components/dashboard/RunwayMeter'
 import { WhatIfSandbox } from '@/components/dashboard/WhatIfSandbox'
-import { Database, ChevronDown, Flame, Target, Shield } from 'lucide-react'
+import { Database, ChevronDown, Flame, Target, Shield, Settings2, Sparkles, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SafeToSpendResult, SkillValueProjection, WorkStats, CorrelationData } from '@/types'
+import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { WeeklyBrief } from '@/actions/coaching.actions'
 import { MarketPulse } from '@/actions/market.actions'
@@ -59,26 +61,28 @@ interface DashboardClientProps {
     dailyNetSavings: number
     healthAlerts: any
     budgetAlerts: any
-    correlationData: CorrelationData[]
-    simulationData: any
-    subscriptionReport: any
-    taxReport: any
-    gapAnalytics: any
-    arbitrage: any
-    benchmark: any
-    portfolio: any
-    roadmapData: any
-    wealthProjection: any
-    questData: any
-    initialAssets: any[]
-    runwayData: any
-    briefData: WeeklyBrief
-    marketPulse: MarketPulse
-    taxOptimization: TaxOptimizationPlan
-    goalVelocity: GoalVelocity[]
-    spendingAI: SpendingAIAnalysis
-    recurringExpenses: RecurringExpense[]
-    weeklyDigest: WeeklyDigest
+    deferredData: Promise<{
+        correlationData: CorrelationData[]
+        simulationData: any
+        subscriptionReport: any
+        taxReport: any
+        gapAnalytics: any
+        arbitrageAnalytics: any
+        benchmarkReport: any
+        portfolioData: any
+        roadmapData: any
+        wealthProjection: any
+        questData: any
+        userAssets: any[]
+        runwayData: any
+        briefData: WeeklyBrief
+        marketPulse: MarketPulse
+        taxOptimization: TaxOptimizationPlan
+        goalVelocity: GoalVelocity[]
+        spendingAI: SpendingAIAnalysis
+        recurringExpenses: RecurringExpense[]
+        weeklyDigest: WeeklyDigest
+    }>
 }
 
 export function DashboardClient(props: DashboardClientProps) {
@@ -97,18 +101,24 @@ export function DashboardClient(props: DashboardClientProps) {
         productivityData,
         dailyNetSavings,
         budgetAlerts,
-        subscriptionReport,
-        taxReport,
-        arbitrage,
-        benchmark,
-        portfolio,
-        roadmapData,
+        userId,
+        deferredData
+    } = props
+
+    // Resolve deferred data using use()
+    const {
         correlationData,
         simulationData,
+        subscriptionReport,
+        taxReport,
         gapAnalytics,
+        arbitrageAnalytics,
+        benchmarkReport,
+        portfolioData,
+        roadmapData,
+        wealthProjection,
         questData,
-        userId,
-        initialAssets,
+        userAssets,
         runwayData,
         briefData,
         marketPulse,
@@ -117,10 +127,23 @@ export function DashboardClient(props: DashboardClientProps) {
         spendingAI,
         recurringExpenses,
         weeklyDigest
-    } = props
+    } = React.use(deferredData)
 
     const [isImporterOpen, setIsImporterOpen] = useState(false)
     const [isIntelExpanded, setIsIntelExpanded] = useState(false)
+    const [isMounted, setIsMounted] = useState(false)
+
+    const isProfileIncomplete = monthlySalary === 0 || currentCTC === 0 || wishlistItems.length === 0 || skillsInProgress === 0
+
+    // Determine specific missing vector
+    const missingVector =
+        (monthlySalary === 0 || currentCTC === 0) ? 'FINANCIAL' :
+            (wishlistItems.length === 0) ? 'GROWTH' :
+                (skillsInProgress === 0) ? 'SKILLS' : 'IDENTITY'
+
+    React.useEffect(() => {
+        setIsMounted(true)
+    }, [])
 
     const daysRemaining = gapAnalytics?.daysUntilNextCredit || 15
 
@@ -159,7 +182,7 @@ export function DashboardClient(props: DashboardClientProps) {
     const topGoal = wishlistItems[0]
 
     return (
-        <div className="ml-16 space-y-8 pb-20 p-6">
+        <div className="space-y-8 pb-10 p-2 md:p-6 lg:ml-16">
             {/* Smart Coaching Alert (Contextual) */}
             {spentThisMonth > (monthlySalary * 0.1) && wishlistItems.length > 0 && (
                 <OpportunityCostAlert
@@ -174,13 +197,88 @@ export function DashboardClient(props: DashboardClientProps) {
             {/* NEURAL COMMAND BRIEF (Agentic Coaching) */}
             {/* ═══════════════════════════════════════════════════════════════════════ */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2">
+                <div className="lg:col-span-2 space-y-6">
                     <CommandBrief brief={briefData} />
+
+                    <div className="premium-glass p-6 rounded-[2rem] border border-white/5">
+                        <div className="flex items-center justify-between mb-6">
+                            <div>
+                                <h3 className="text-[10px] font-black text-zinc-500 uppercase tracking-[0.3em]">Financial Velocity</h3>
+                                <p className="text-xl font-bold text-white tracking-tight">Active Momentum</p>
+                            </div>
+                            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
+                        </div>
+                        <div className="h-[200px] w-full overflow-hidden">
+                            {isMounted ? (
+                                <ResponsiveContainer width="100%" height="100%" minWidth={0} aspect={2.5}>
+                                    <AreaChart data={correlationData.slice(-7)}>
+                                        <defs>
+                                            <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
+                                                <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                                            </linearGradient>
+                                        </defs>
+                                        <Area
+                                            type="monotone"
+                                            dataKey="savings"
+                                            stroke="#6366f1"
+                                            strokeWidth={3}
+                                            fill="url(#velocityGradient)"
+                                            isAnimationActive={false}
+                                        />
+                                    </AreaChart>
+                                </ResponsiveContainer>
+                            ) : (
+                                <div className="w-full h-full bg-white/5 animate-pulse rounded-[1.5rem]" />
+                            )}
+                        </div>
+                    </div>
                 </div>
                 <div>
                     <WeeklyDigestCard digest={weeklyDigest} />
                 </div>
             </div>
+
+            {/* ═══════════════════════════════════════════════════════════════════════ */}
+            {/* INCOMPLETE PROFILE BANNER */}
+            {/* ═══════════════════════════════════════════════════════════════════════ */}
+            <AnimatePresence>
+                {isProfileIncomplete && (
+                    <motion.div
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -20 }}
+                        className="mb-8"
+                    >
+                        <div className="relative group">
+                            <div className="absolute inset-0 bg-gradient-to-r from-emerald-500/10 to-indigo-500/10 blur-xl rounded-[2rem] opacity-50 transition-opacity group-hover:opacity-100" />
+                            <div className="relative premium-glass p-6 rounded-[2rem] border border-emerald-500/20 flex flex-col md:flex-row items-center justify-between gap-6">
+                                <div className="flex items-center gap-5">
+                                    <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.1)]">
+                                        <Sparkles className="w-7 h-7 text-emerald-400" />
+                                    </div>
+                                    <div className="space-y-1 text-center md:text-left">
+                                        <h3 className="text-xl font-black text-white tracking-tight">
+                                            {missingVector === 'FINANCIAL' ? 'Calibrate Financial Engine' :
+                                                missingVector === 'GROWTH' ? 'Define Growth Targets' :
+                                                    missingVector === 'SKILLS' ? 'Initialize Skill Matrix' : 'Refine Neural Identity'}
+                                        </h3>
+                                        <p className="text-xs text-zinc-400 font-bold uppercase tracking-widest text-balance">
+                                            {props.userName}, your OS requires **{missingVector.toLowerCase()} synchronization** to unlock high-fidelity wealth projections.
+                                        </p>
+                                    </div>
+                                </div>
+                                <Link href="/dashboard/setup">
+                                    <Button className="btn-premium px-8 py-6 rounded-2xl flex items-center gap-3 group/btn">
+                                        <span className="text-sm font-black uppercase tracking-widest leading-none">Complete Profile Setup</span>
+                                        <Sparkles className="w-5 h-5 transition-transform group-hover/btn:scale-125" />
+                                    </Button>
+                                </Link>
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             {/* ═══════════════════════════════════════════════════════════════════════ */}
             {/* ZONE 1: COMMAND BAR (Hero Status) */}
@@ -306,10 +404,10 @@ export function DashboardClient(props: DashboardClientProps) {
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                 <GrowthPulseWidget data={roadmapData} />
                                 <div className="space-y-6">
-                                    <AssetArmory userId={userId} initialAssets={initialAssets} />
+                                    <AssetArmory userId={userId} initialAssets={userAssets} />
                                     <div className="premium-glass p-6 rounded-[2rem] border border-white/5">
                                         <h3 className="text-[10px] font-black text-zinc-500 uppercase tracking-[0.2em] mb-4">Allocation Matrix</h3>
-                                        <AssetAllocationChart assets={initialAssets} />
+                                        <AssetAllocationChart assets={userAssets} />
                                     </div>
                                 </div>
                             </div>
@@ -332,15 +430,15 @@ export function DashboardClient(props: DashboardClientProps) {
 
                             {/* Market Standing */}
                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                                <MarketBenchmarkCard benchmark={benchmark} />
+                                <MarketBenchmarkCard benchmark={benchmarkReport} />
                                 <div className="lg:col-span-2">
-                                    <ArbitrageCard analytics={arbitrage} />
+                                    <ArbitrageCard analytics={arbitrageAnalytics} />
                                 </div>
                             </div>
 
                             {/* Net Worth Projection */}
                             <div className="premium-glass p-8 rounded-[2.5rem] border border-white/5">
-                                <NetWorthWaterfallCard portfolio={portfolio} />
+                                <NetWorthWaterfallCard portfolio={portfolioData} />
                             </div>
                         </motion.div>
                     )}

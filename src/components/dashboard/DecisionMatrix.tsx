@@ -138,15 +138,15 @@ export function DecisionMatrix({ userId }: { userId: string }) {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4 bg-white/[0.02] border border-white/5 p-2 rounded-2xl">
-                    <div className="px-6 py-2 text-center border-r border-white/5">
-                        <p className="text-[9px] font-black tracking-widest text-zinc-600 uppercase">Projection Depth</p>
-                        <p className="text-lg font-black text-white">12 MONTHS</p>
+                <div className="flex items-center gap-4 bg-white/[0.02] border border-white/5 p-2 rounded-2xl w-full md:w-auto">
+                    <div className="flex-1 px-4 py-2 text-center border-r border-white/5">
+                        <p className="text-[8px] font-black tracking-widest text-zinc-600 uppercase">Projection</p>
+                        <p className="text-sm md:text-lg font-black text-white">12MO</p>
                     </div>
-                    <div className="px-6 py-2 text-center">
-                        <p className="text-[9px] font-black tracking-widest text-zinc-600 uppercase">Simulation State</p>
+                    <div className="flex-1 px-4 py-2 text-center">
+                        <p className="text-[8px] font-black tracking-widest text-zinc-600 uppercase">State</p>
                         <p className={cn(
-                            "text-lg font-black uppercase italic",
+                            "text-sm md:text-lg font-black uppercase italic",
                             isLoading ? "text-amber-500 animate-pulse" : "text-emerald-500"
                         )}>
                             {isLoading ? 'Recalculating...' : 'Synchronized'}
@@ -159,8 +159,8 @@ export function DecisionMatrix({ userId }: { userId: string }) {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 px-4">
                 {/* Scenario A */}
                 <div className="relative group">
-                    <div className="absolute -inset-[2px] bg-gradient-to-r from-indigo-500/20 to-transparent rounded-[2.5rem] blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <div className="relative premium-glass p-8 border border-white/10 rounded-[2.5rem] space-y-8 overflow-hidden">
+                    <div className="absolute -inset-[2px] bg-gradient-to-r from-indigo-500/20 to-transparent rounded-[2rem] md:rounded-[2.5rem] blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <div className="relative premium-glass p-5 md:p-8 border border-white/10 rounded-[2rem] md:rounded-[2.5rem] space-y-6 md:space-y-8 overflow-hidden">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center text-indigo-400 font-black text-xs">A</div>
@@ -265,8 +265,8 @@ export function DecisionMatrix({ userId }: { userId: string }) {
 
                 {/* Scenario B */}
                 <div className="relative group">
-                    <div className="absolute -inset-[2px] bg-gradient-to-r from-pink-500/20 to-transparent rounded-[2.5rem] blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <div className="relative premium-glass p-8 border border-white/10 rounded-[2.5rem] space-y-8 overflow-hidden">
+                    <div className="absolute -inset-[2px] bg-gradient-to-r from-pink-500/20 to-transparent rounded-[2rem] md:rounded-[2.5rem] blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <div className="relative premium-glass p-5 md:p-8 border border-white/10 rounded-[2rem] md:rounded-[2.5rem] space-y-6 md:space-y-8 overflow-hidden">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-pink-500/20 flex items-center justify-center text-pink-400 font-black text-xs">B</div>
@@ -372,7 +372,7 @@ export function DecisionMatrix({ userId }: { userId: string }) {
 
             {/* Battle Projection */}
             <div className="px-4">
-                <div className="premium-glass p-8 border border-white/10 rounded-[2.5rem]">
+                <div className="premium-glass p-4 md:p-8 border border-white/10 rounded-[2rem] md:rounded-[2.5rem]">
                     {projectionData ? (
                         <WealthWaterfallChart data={projectionData} />
                     ) : (

@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { TransactionCategory, TransactionType } from '@/types'
+import { calculateWishlistCountdown } from './wishlist.actions'
 
 export interface CSVTransaction {
     date: Date
@@ -63,6 +64,11 @@ export async function importTransactions(userId: string, transactions: CSVTransa
         )
 
         revalidatePath('/dashboard')
+
+        // Trigger wishlist update
+        await calculateWishlistCountdown(userId);
+        revalidatePath('/dashboard/wishlist');
+
         return { success: true, count: result.length }
     } catch (error) {
         console.error('Error importing transactions:', error)

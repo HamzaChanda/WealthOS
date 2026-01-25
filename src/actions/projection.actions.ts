@@ -1,7 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { SKILL_TAXONOMY } from '@/lib/constants/skill-taxonomy'
+import { getTaxonomyForRole, SkillNodeData } from '@/lib/constants/skill-taxonomy'
 import { WealthProjectionData, ProjectionPoint, SimulationParams } from '@/types'
 import { addMonths, format } from 'date-fns'
 
@@ -43,7 +43,8 @@ export async function getWealthProjection(
         const weeklyLearningHours = (user as any).weeklyLearningHours || 10
 
         // 2. Identify Skills to be Mastered
-        const getRoadmapNodes = () => SKILL_TAXONOMY.map(skill => {
+        const taxonomy = getTaxonomyForRole(user.careerLevel)
+        const getRoadmapNodes = () => taxonomy.map(skill => {
             const userLog = user.skillLogs.find((l: any) => l.skillName.toLowerCase() === skill.name.toLowerCase())
             return {
                 ...skill,

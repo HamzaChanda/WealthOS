@@ -3,7 +3,6 @@ import { DashboardClient } from './DashboardClient'
 import Link from 'next/link'
 import {
     calculateSafeToSpend,
-    getSpendingBreakdown,
     checkAndApplyAutoCredit,
     getFinancialHealthAlerts
 } from '@/actions/financial.actions'
@@ -25,18 +24,14 @@ import { getMarketPulse } from '@/actions/market.actions'
 import { getTaxOptimizationPlan } from '@/actions/tax-optimizer.actions'
 import { getGoalVelocityData } from '@/actions/goal-velocity.actions'
 import { analyzeSpendingPatterns } from '@/actions/spending-ai.actions'
-import { detectRecurringExpenses, generateWeeklyDigest } from '@/actions/statement-parser.actions'
-import { getStartOfMonth, getEndOfMonth, getRemainingDaysInMonth } from '@/lib/utils'
-
-// ... types ...
+import { getTaxonomyForRole, SkillNodeData } from '@/lib/constants/skill-taxonomy'
+import { getPrimaryUser } from '@/actions/user.actions'
+import { getDashboardIntelligenceBatch } from '@/actions/dashboard.actions'
 
 export default async function DashboardPage() {
-    const user = await prisma.user.findFirst({
-        orderBy: { createdAt: 'desc' }
-    })
+    const { user } = await getPrimaryUser()
 
     if (!user) {
-        // ... same return ...
         return (
             <div className="main-with-sidebar flex flex-col items-center justify-center min-h-[60vh] text-center">
                 <div className="p-6 rounded-3xl premium-glass border-indigo-500/20 max-w-md">
@@ -53,96 +48,56 @@ export default async function DashboardPage() {
     // Apply auto-credit if due
     await checkAndApplyAutoCredit(user.id)
 
-
-
+    // ═══════════════════════════════════════════════════════════════════════
+    // CORE DATA (Instant Load)
+    // ═══════════════════════════════════════════════════════════════════════
     const [
         safeToSpendData,
-        spendingBreakdown,
         wishlist,
-        workLogs,
-        healthAlerts,
         skills,
+        healthAlerts,
         budgetAlerts,
-        correlationData,
-        simulationData,
-        subscriptionReport,
-        taxReport,
-        gapAnalytics,
-        arbitrageAnalytics,
-        benchmarkReport,
-        portfolioData,
-        roadmapData,
-        wealthProjection,
-        questData,
-        userAssets,
-        runwayData,
-        briefData,
-        marketPulse,
-        taxOptimization,
-        goalVelocity,
-        spendingAI,
-        recurringExpenses,
-        weeklyDigest
+        workLogs
     ] = await Promise.all([
         calculateSafeToSpend(user.id),
-        getSpendingBreakdown(user.id),
         prisma.wishlistItem.findMany({
             where: { userId: user.id, isPurchased: false },
             orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }]
         }),
-        prisma.workLog.findMany({
-            where: { userId: user.id },
-            orderBy: { date: 'desc' },
-            take: 30
-        }),
-        getFinancialHealthAlerts(user.id),
         prisma.skillLog.findMany({
             where: { userId: user.id },
             orderBy: { lastUpdated: 'desc' }
         }),
+        getFinancialHealthAlerts(user.id),
         getBudgetAlerts(user.id),
-        getBurnoutCorrelationData(user.id),
-        getSkillImpactSimulation(user.id),
-        getSubscriptionLeakageReport(user.id),
-        getTaxShieldReport(user.id),
-        getGapModeAnalytics(user.id),
-        getArbitrageAnalytics(user.id),
-        generateBenchmarkReport(user.id),
-        getPortfolioSummary(user.id),
-        getCareerRoadmap(user.id),
-        getWealthProjection(user.id),
-        getQuestData(user.id),
-        prisma.asset.findMany({ where: { userId: user.id } }),
-        getRunwayData(user.id),
-        generateWeeklyBrief(user.id),
-        getMarketPulse(user.id),
-        getTaxOptimizationPlan(user.id),
-        getGoalVelocityData(user.id),
-        analyzeSpendingPatterns(user.id),
-        detectRecurringExpenses(user.id),
-        generateWeeklyDigest(user.id)
+        prisma.workLog.findMany({
+            where: { userId: user.id },
+            orderBy: { date: 'desc' },
+            take: 30
+        })
     ])
 
-    // Velocity calculation for wishlist
-    // Net Daily Savings = (Net Monthly Income - Essential Expenses - Savings Goal) / DaysInMonth
-    // We use data from calculateSafeToSpend which handles dynamic cycle
+    // ═══════════════════════════════════════════════════════════════════════
+    // DEFERRED DATA (Streaming Intelligence Batch)
+    // ═══════════════════════════════════════════════════════════════════════
+    const deferredData = getDashboardIntelligenceBatch(user.id)
 
-
-    // Skill projection
-    const SKILL_MULTIPLIERS: Record<string, number> = {
-        AI_ML: 0.20, BACKEND: 0.15, FRONTEND: 0.12, DEVOPS: 0.15,
-        DATABASE: 0.10, MOBILE: 0.12, MANAGEMENT: 0.18, SOFT_SKILLS: 0.08,
-        DESIGN: 0.10, OTHER: 0.05
-    }
+    // Core logic calculations
+    const taxonomy = getTaxonomyForRole(user.careerLevel)
     const STATUS_MULTIPLIERS: Record<string, number> = {
-        NOT_STARTED: 0, IN_PROGRESS: 0.3, COMPLETED: 0.7, MASTERED: 1.0
+        'NOT_STARTED': 0, 'IN_PROGRESS': 0.3, 'COMPLETED': 0.8, 'MASTERED': 1.0
     }
 
     let projectedIncrease = 0
-    skills.forEach((skill: any) => {
-        const catMult = SKILL_MULTIPLIERS[skill.category] || 0.05
-        const statusMult = STATUS_MULTIPLIERS[skill.status] || 0
-        projectedIncrease += user.annualCTC * catMult * statusMult
+    skills.forEach((userSkill: any) => {
+        const node = taxonomy.find((n: SkillNodeData) =>
+            n.name.toLowerCase() === userSkill.skillName.toLowerCase() ||
+            n.id.toLowerCase() === userSkill.skillName.toLowerCase()
+        )
+        if (node) {
+            const statusMult = STATUS_MULTIPLIERS[userSkill.status] || 0
+            projectedIncrease += node.salaryUplift * statusMult
+        }
     })
 
     const productivityChartData = workLogs.map((w: any) => ({
@@ -150,10 +105,7 @@ export default async function DashboardPage() {
         level: w.leaveType ? 0 : Math.min(4, Math.floor(w.productivityScore / 2))
     }))
 
-    // Velocity calculation for wishlist
-    // Net Daily Savings = (Net Monthly Income - Essential Expenses - Savings Goal) / DaysInMonth
-    // We use data from calculateSafeToSpend which handles dynamic cycle
-    const dailyNetSavings = safeToSpendData.safeToSpend / safeToSpendData.daysRemaining
+    const dailyNetSavings = safeToSpendData.safeToSpend / (safeToSpendData.daysRemaining || 15)
 
     const wishlistData = wishlist.map((item: any) => ({
         id: item.id,
@@ -183,26 +135,7 @@ export default async function DashboardPage() {
             dailyNetSavings={dailyNetSavings}
             healthAlerts={healthAlerts}
             budgetAlerts={budgetAlerts}
-            correlationData={correlationData}
-            simulationData={simulationData}
-            subscriptionReport={subscriptionReport}
-            taxReport={taxReport}
-            gapAnalytics={gapAnalytics}
-            arbitrage={arbitrageAnalytics}
-            benchmark={benchmarkReport}
-            portfolio={portfolioData}
-            roadmapData={roadmapData}
-            wealthProjection={wealthProjection}
-            questData={questData}
-            initialAssets={userAssets as any}
-            runwayData={runwayData}
-            briefData={briefData}
-            marketPulse={marketPulse}
-            taxOptimization={taxOptimization}
-            goalVelocity={goalVelocity}
-            spendingAI={spendingAI}
-            recurringExpenses={recurringExpenses}
-            weeklyDigest={weeklyDigest}
+            deferredData={deferredData as any}
         />
     )
 }

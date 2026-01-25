@@ -3,8 +3,11 @@
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { WishlistCalculation, OpportunityCostResult, WishlistInput } from '@/types'
+import { getTotalAssetValue } from './assets.actions'
+import { getMonthlySavingsStatus } from './savings-tracker.actions'
+import { getTotalNetBalance } from './financial.actions'
 
-// Calculate average daily net savings from last 30 days
+// Calculate average daily net savings from last 30 days (REALISTIC - considering essential living costs)
 export async function getDailyNetSavings(userId: string): Promise<number> {
     const user = await prisma.user.findUnique({ where: { id: userId } })
     if (!user) return 0
@@ -24,42 +27,20 @@ export async function getDailyNetSavings(userId: string): Promise<number> {
         .filter((t: any) => t.type === 'INCOME')
         .reduce((sum: number, t: any) => sum + t.amount, 0)
 
-    const totalExpenses = transactions
-        .filter((t: any) => t.type === 'EXPENSE')
+    // 2. Separate essential from non-essential expenses for realistic capacity
+    const essentialCategories = ['RENT', 'UTILITIES', 'FOOD', 'HEALTHCARE', 'TRANSPORT']
+    const essentialExpenses = transactions
+        .filter((t: any) => t.type === 'EXPENSE' && (t.isEssential === true || essentialCategories.includes(t.category)))
         .reduce((sum: number, t: any) => sum + t.amount, 0)
 
-    // 2. Determine "Real" vs "Profile" Capacity
-    // If user has NO income transactions, fallback to Profile Salary
-    let effectiveIncome = totalIncome
-    if (totalIncome === 0) {
-        // Fallback: Profile Salary
-        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
-        const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+    // 3. Use actual transaction income directly
+    const effectiveIncome = totalIncome
 
-        const workLogs = await prisma.workLog.findMany({
-            where: { userId: user.id, date: { gte: startOfMonth, lte: endOfMonth } }
-        })
-
-        const baseSalary = user.monthlySalary ?? 0
-        const taxRate = user.taxRate ?? 0
-        const afterTaxSalary = baseSalary * (1 - taxRate / 100)
-        const daysInMonth = endOfMonth.getDate() // Current month days
-        const dailyRate = afterTaxSalary / daysInMonth
-
-        const leaveUnits = workLogs.reduce((acc: number, log: any) => {
-            if (log.leaveType && log.leaveType !== 'WORK_FROM_HOME' && log.leaveType !== 'HOLIDAY') {
-                return acc + (log.isHalfDay ? 0.5 : 1)
-            }
-            return acc
-        }, 0)
-
-        effectiveIncome = Math.max(0, afterTaxSalary - (leaveUnits * dailyRate))
-    }
-
-    // 3. Daily Net Savings = (Effective Income - All Expenses - Savings Goal) / 30
-    // We use 30 as a standard rolling window divisor
-    const monthlyCap = Math.max(0, effectiveIncome - totalExpenses - (user.sideSavingsGoal ?? 0))
-    return monthlyCap / 30
+    // 4. REALISTIC Daily Net Savings = (Income - Essential Expenses - Savings Goal) / 30
+    // This represents what a person can ACTUALLY save toward wishlist items
+    // after covering their essential living costs
+    const realisticMonthlySavingsCapacity = Math.max(0, effectiveIncome - essentialExpenses - (user.sideSavingsGoal ?? 0))
+    return realisticMonthlySavingsCapacity / 30
 }
 
 export async function calculateWishlistCountdown(userId: string): Promise<WishlistCalculation[]> {
@@ -67,6 +48,18 @@ export async function calculateWishlistCountdown(userId: string): Promise<Wishli
     if (!user) throw new Error('User not found')
 
     const dailyNetSavings = await getDailyNetSavings(userId)
+    const transactionBalance = await getTotalNetBalance(userId)
+    const assetValue = await getTotalAssetValue(userId) // Equity/Others
+
+    // Available Funds = Current Cash (Transaction Balance) + Liquid Assets
+    const rawLiquidBalance = transactionBalance + assetValue
+
+    // Get current month's overspending/deficit
+    const savingsStatus = await getMonthlySavingsStatus(userId)
+    const currentMonthDeficit = Math.max(0, savingsStatus.usedThisMonth - savingsStatus.monthlyCapacity)
+
+    // Effective balance is what's left after covering this month's overspending
+    const liquidBalance = Math.max(-100000000, rawLiquidBalance - currentMonthDeficit)
 
     // Get unpurchased wishlist items sorted by priority
     const wishlistItems = await prisma.wishlistItem.findMany({
@@ -74,8 +67,9 @@ export async function calculateWishlistCountdown(userId: string): Promise<Wishli
         orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }]
     })
 
-    if (dailyNetSavings === 0) {
+    if (dailyNetSavings === 0 && liquidBalance === 0) {
         return wishlistItems.map((item: any) => ({
+            id: item.id,
             itemId: item.id,
             itemName: item.itemName,
             price: item.price,
@@ -83,7 +77,11 @@ export async function calculateWishlistCountdown(userId: string): Promise<Wishli
             estimatedDays: -1,
             estimatedDate: new Date('9999-12-31'),
             dailyNetSavings: 0,
-            progressPercentage: 0
+            progressPercentage: 0,
+            category: item.category,
+            isPurchased: item.isPurchased,
+            createdAt: item.createdAt,
+            targetDate: item.targetDate
         }))
     }
 
@@ -93,15 +91,37 @@ export async function calculateWishlistCountdown(userId: string): Promise<Wishli
 
     for (const item of wishlistItems) {
         cumulativeAmount += item.price
-        const daysNeeded = Math.ceil(cumulativeAmount / dailyNetSavings)
-        const estimatedDate = new Date(Date.now() + daysNeeded * 24 * 60 * 60 * 1000)
 
-        // Calculate progress: how much we've saved towards this cumulative goal
+        // Effective price is what's left after applying our current liquid balance
+        const effectivePrice = Math.max(0, cumulativeAmount - liquidBalance)
+        const daysNeeded = dailyNetSavings > 0 ? Math.ceil(effectivePrice / dailyNetSavings) : (effectivePrice > 0 ? -1 : 0)
+
+        const estimatedDate = daysNeeded === -1
+            ? new Date('9999-12-31')
+            : new Date(Date.now() + daysNeeded * 24 * 60 * 60 * 1000)
+
+        // Calculate progress: how much of the item price is covered by current balance + savings so far
+        // For sequential items, balance is applied to the first items first.
+        const previousItemsTotal = cumulativeAmount - item.price
+        const balanceAllocatedToThisItem = Math.max(0, Math.min(item.price, liquidBalance - previousItemsTotal))
+
         const daysSinceStart = Math.floor((Date.now() - item.createdAt.getTime()) / (1000 * 60 * 60 * 24))
-        const amountSaved = daysSinceStart * dailyNetSavings
-        const progressPercentage = Math.min(Math.round((amountSaved / item.price) * 100), 100)
+        const savingsAllocatedToThisItem = Math.max(0, daysSinceStart * dailyNetSavings)
+
+        const totalAllocated = balanceAllocatedToThisItem + savingsAllocatedToThisItem
+        const progressPercentage = Math.min(Math.round((totalAllocated / item.price) * 100), 100)
+
+        // Calculate Required Monthly Savings if target date exists
+        let requiredMonthlySavings = 0
+        if (item.targetDate) {
+            const now = new Date()
+            const target = new Date(item.targetDate)
+            const diffMonths = Math.max(1, (target.getFullYear() - now.getFullYear()) * 12 + (target.getMonth() - now.getMonth()))
+            requiredMonthlySavings = Math.max(0, (item.price - balanceAllocatedToThisItem) / diffMonths)
+        }
 
         calculations.push({
+            id: item.id,
             itemId: item.id,
             itemName: item.itemName,
             price: item.price,
@@ -109,17 +129,25 @@ export async function calculateWishlistCountdown(userId: string): Promise<Wishli
             estimatedDays: daysNeeded,
             estimatedDate,
             dailyNetSavings,
-            progressPercentage
-        })
+            progressPercentage,
+            requiredMonthlySavings, // Added to return type
+            category: item.category,
+            isPurchased: item.isPurchased,
+            createdAt: item.createdAt,
+            targetDate: item.targetDate,
+            liquidBalance // Pass this for AI/UI awareness
+        } as any)
 
         // Update the wishlist item with calculated values
         await prisma.wishlistItem.update({
             where: { id: item.id },
-            data: { estimatedDays: daysNeeded, estimatedDate }
+            data: {
+                estimatedDays: daysNeeded,
+                estimatedDate: daysNeeded === -1 ? null : estimatedDate
+            }
         })
     }
 
-    revalidatePath('/wishlist')
     return calculations
 }
 

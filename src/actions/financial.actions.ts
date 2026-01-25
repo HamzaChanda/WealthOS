@@ -4,6 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { SafeToSpendResult, TransactionInput, SpendingBreakdown } from '@/types'
 import { getStartOfMonth, getEndOfMonth, getRemainingDaysInMonth } from '@/lib/utils'
+import { calculateWishlistCountdown, getDailyNetSavings } from './wishlist.actions'
+import { calculateLifeHours, calculateGoalMomentum, detectBurnoutSpending, calculateDaysDelayed } from '@/lib/utils/opportunity-cost'
 
 // Helper to get the current financial cycle (Start Date = Last Payday)
 async function getCurrentFinancialCycle(userId: string) {
@@ -163,7 +165,6 @@ export async function getSpendingBreakdown(userId: string): Promise<SpendingBrea
     }))
 }
 
-import { calculateLifeHours, calculateGoalMomentum, detectBurnoutSpending } from '@/lib/utils/opportunity-cost'
 import { startOfDay } from 'date-fns'
 
 export async function addTransaction(userId: string, input: TransactionInput) {
@@ -221,9 +222,12 @@ export async function addTransaction(userId: string, input: TransactionInput) {
         if (momentum) {
             if (input.type === 'EXPENSE' && !input.isEssential) {
                 // Cost Logic: How much time did this luxury cost you?
+                const dailySavings = await getDailyNetSavings(userId);
+                const delayInfo = calculateDaysDelayed(input.amount, dailySavings, topItem as any);
+
                 momentumFeedback = {
                     type: 'COST',
-                    message: `This cost you ${momentum.hours} hours of work. You are ${momentum.percentage}% further from your ${topItem.itemName}.`
+                    message: `This cost you ${momentum.hours} hours of work. ${delayInfo.impactMessage} You are now ${momentum.percentage}% further from your goal.`
                 };
 
                 // Burnout Logic Hook: Warn if spending heavily on a bad day
@@ -234,7 +238,7 @@ export async function addTransaction(userId: string, input: TransactionInput) {
                 // Profit Logic: How much time did skipping this meal save?
                 momentumFeedback = {
                     type: 'PROFIT',
-                    message: `Momentum! You reclaimed ${momentum.hours} hours. You are ${momentum.percentage}% closer to your ${topItem.itemName}.`
+                    message: `Momentum! You reclaimed ${momentum.hours} hours. This purchase brings you ${momentum.percentage}% closer to your ${topItem.itemName}!`
                 };
             }
         }
@@ -250,11 +254,76 @@ export async function addTransaction(userId: string, input: TransactionInput) {
 
     revalidatePath('/transactions')
     revalidatePath('/');
+
+    // Trigger wishlist update
+    await calculateWishlistCountdown(userId);
+    revalidatePath('/dashboard/wishlist');
+
     return {
         ...transaction,
         momentumFeedback,
         burnoutAlert
     };
+}
+
+export async function updateTransaction(userId: string, transactionId: string, input: TransactionInput) {
+    const transactionDate = input.date ? new Date(input.date) : new Date();
+
+    const updated = await prisma.transaction.update({
+        where: { id: transactionId },
+        data: {
+            amount: input.amount,
+            description: input.description,
+            category: input.category,
+            type: input.type,
+            isEssential: input.isEssential,
+            date: transactionDate
+        }
+    })
+
+    // If it's an expense, update the corresponding budget spent amount
+    if (input.type === 'EXPENSE') {
+        const budget = await prisma.budget.findUnique({
+            where: { userId_category: { userId, category: input.category } }
+        })
+        if (budget) {
+            const { updateBudgetSpent } = await import('./budget.actions')
+            await updateBudgetSpent(budget.id, userId)
+        }
+    }
+
+    revalidatePath('/dashboard/transactions')
+    revalidatePath('/dashboard/budget')
+    revalidatePath('/')
+
+    return updated
+}
+
+export async function deleteTransaction(userId: string, transactionId: string) {
+    const transaction = await prisma.transaction.findUnique({
+        where: { id: transactionId }
+    })
+
+    if (!transaction) throw new Error('Transaction not found')
+
+    await prisma.transaction.delete({
+        where: { id: transactionId }
+    })
+
+    // Update relevant budget if it was an expense
+    if (transaction.type === 'EXPENSE') {
+        const budget = await prisma.budget.findUnique({
+            where: { userId_category: { userId, category: transaction.category } }
+        })
+        if (budget) {
+            const { updateBudgetSpent } = await import('./budget.actions')
+            await updateBudgetSpent(budget.id, userId)
+        }
+    }
+
+    revalidatePath('/dashboard/transactions')
+    revalidatePath('/dashboard/budget')
+    revalidatePath('/')
 }
 
 export async function getRecentTransactions(userId: string, limit: number = 10) {
@@ -366,4 +435,15 @@ export async function updateUserFinancialProfile(
 
     revalidatePath('/')
     return user
+}
+
+export async function getTotalNetBalance(userId: string): Promise<number> {
+    const transactions = await prisma.transaction.findMany({
+        where: { userId },
+        select: { amount: true, type: true }
+    })
+
+    return transactions.reduce((acc, t) => {
+        return t.type === 'INCOME' ? acc + t.amount : acc - t.amount
+    }, 0)
 }

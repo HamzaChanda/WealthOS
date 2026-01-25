@@ -111,42 +111,42 @@ export function WealthWaterfallChart({ data }: WealthWaterfallChartProps) {
 
     return (
         <div className="space-y-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-                <div className="space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div className="space-y-4 text-center lg:text-left">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400">
                         <TrendingUp className="w-3 h-3" /> Predictive Wealth Waterfall
                     </div>
-                    <h2 className="text-3xl font-black text-white tracking-tighter">
+                    <h2 className="text-3xl md:text-4xl font-black text-white tracking-tighter">
                         12-Month <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-indigo-400">Manifestation</span>
                     </h2>
-                    <p className="text-sm text-zinc-500 font-medium max-w-md">
+                    <p className="text-xs md:text-sm text-zinc-500 font-medium max-w-md mx-auto lg:mx-0">
                         This projection incorporates your current spending velocity and upcoming skill-up raises.
                     </p>
                 </div>
 
-                <div className="flex flex-wrap gap-4">
-                    <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 text-center min-w-[120px]">
-                        <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">Baseline</p>
-                        <p className="text-xl font-bold text-white">₹{data.projectedEndBalance.toLocaleString()}</p>
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:flex lg:flex-wrap gap-3 md:gap-4">
+                    <div className="p-3 md:p-4 rounded-2xl bg-white/[0.02] border border-white/5 text-center sm:min-w-[120px]">
+                        <p className="text-[8px] md:text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">Baseline</p>
+                        <p className="text-lg md:text-xl font-bold text-white">₹{data.projectedEndBalance.toLocaleString()}</p>
                     </div>
                     {data.scenarios?.map((scenario, idx) => (
-                        <div key={scenario.id} className="p-4 rounded-2xl border bg-white/[0.02] text-center min-w-[120px]" style={{ borderColor: `${scenarioColors[idx % scenarioColors.length]}33` }}>
-                            <p className="text-[9px] font-black uppercase tracking-widest mb-1 text-zinc-400">{scenario.name}</p>
-                            <p className="text-xl font-bold" style={{ color: scenarioColors[idx % scenarioColors.length] }}>
+                        <div key={scenario.id} className="p-3 md:p-4 rounded-2xl border bg-white/[0.02] text-center sm:min-w-[120px]" style={{ borderColor: `${scenarioColors[idx % scenarioColors.length]}33` }}>
+                            <p className="text-[8px] md:text-[9px] font-black uppercase tracking-widest mb-1 text-zinc-400">{scenario.name}</p>
+                            <p className="text-lg md:text-xl font-bold" style={{ color: scenarioColors[idx % scenarioColors.length] }}>
                                 ₹{scenario.points[11].netWorth.toLocaleString()}
                             </p>
                         </div>
                     ))}
-                    <div className="p-4 rounded-2xl bg-zinc-500/10 border border-zinc-500/20 text-center min-w-[120px]">
-                        <p className="text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">Total Growth</p>
-                        <p className="text-xl font-bold text-zinc-400">+₹{data.totalGrowth.toLocaleString()}</p>
+                    <div className="p-3 md:p-4 rounded-2xl bg-zinc-500/10 border border-zinc-500/20 text-center sm:min-w-[120px]">
+                        <p className="text-[8px] md:text-[9px] font-black uppercase tracking-widest text-zinc-500 mb-1">Total Growth</p>
+                        <p className="text-lg md:text-xl font-bold text-zinc-400">+₹{data.totalGrowth.toLocaleString()}</p>
                     </div>
                 </div>
             </div>
 
-            <div className="h-[350px] w-full relative">
-                <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 0 }}>
+            <div className="h-[350px] md:h-[400px] w-full relative">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                    <AreaChart data={chartData} margin={{ top: 20, right: 10, left: -20, bottom: 0 }}>
                         <defs>
                             <linearGradient id="colorNetWorth" x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />

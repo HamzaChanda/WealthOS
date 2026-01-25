@@ -28,6 +28,7 @@ import { formatCurrency, cn } from '@/lib/utils'
 
 import { WishlistDecisionCard } from '@/components/dashboard/WishlistDecisionCard'
 import { MonthlySavingsBudgetAlert } from '@/components/dashboard/MonthlySavingsBudgetAlert'
+import { ConsolidatedWishlistAnalysis } from '@/components/dashboard/ConsolidatedWishlistAnalysis'
 import type { MonthlySavingsStatus } from '@/actions/savings-tracker.actions'
 
 interface WishlistItem {
@@ -41,6 +42,9 @@ interface WishlistItem {
     targetDate: Date | null
     purchasedAt?: Date | null
     estimatedDate?: Date | null
+    estimatedDays?: number
+    progressPercentage?: number
+    requiredMonthlySavings?: number
 }
 
 interface WishlistClientProps {
@@ -144,35 +148,30 @@ export function WishlistClient({
             items: data.items
         }))
 
-    // Calculate estimated days for each item
-    let cumulativeAmount = 0
+    // Use server-provided estimates
     const itemsWithEstimate = activeItems.map(item => {
-        const previousAmount = cumulativeAmount
-        cumulativeAmount += item.price
-
-        const daysNeeded = dailyNetSavings > 0 ? Math.ceil(cumulativeAmount / dailyNetSavings) : -1
-        const queuedDays = dailyNetSavings > 0 ? Math.ceil(previousAmount / dailyNetSavings) : 0
+        const daysNeeded = item.estimatedDays ?? -1
 
         return {
             ...item,
             daysNeeded,
             cumulativeMonths: daysNeeded > 0 ? Math.ceil(daysNeeded / 30) : 0,
-            queuedMonths: queuedDays > 0 ? Math.ceil(queuedDays / 30) : 0
+            queuedMonths: 0 // We can leave this as 0 or calculate if needed, but the server handles cumulative logic now
         }
     })
 
     return (
-        <div className="main-with-sidebar space-y-8">
+        <div className="main-with-sidebar space-y-8 pb-10">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-xl font-medium">Wishlist</h1>
                     <p className="text-sm text-muted-foreground">
                         Track goals and visualize the time remaining until purchase.
                     </p>
                 </div>
-                <Button onClick={() => setShowForm(true)} size="sm">
-                    <Plus className="w-4 h-4 mr-1" /> Add Item
+                <Button onClick={() => setShowForm(true)} size="sm" className="w-full md:w-auto">
+                    <Plus className="w-4 h-4 mr-1" /> Add Goal
                 </Button>
             </div>
 
@@ -221,6 +220,22 @@ export function WishlistClient({
                 percentageUsed={savingsStatus.percentageUsed}
                 status={savingsStatus.status}
                 wishlistImpact={savingsStatus.wishlistImpact}
+            />
+
+            {/* NEW: Consolidated Analysis - Shows reality check when multiple items exceed capacity */}
+            <ConsolidatedWishlistAnalysis
+                items={activeItems.map(item => ({
+                    id: item.id,
+                    itemName: item.itemName,
+                    price: item.price,
+                    priority: item.priority,
+                    requiredMonthlySavings: item.requiredMonthlySavings,
+                    targetDate: item.targetDate
+                }))}
+                monthlyIncome={monthlyIncome}
+                essentialExpenses={savingsStatus.essentialExpenses}
+                savingsGoal={savingsGoal}
+                netDiscretionary={savingsStatus.netDiscretionary}
             />
 
             {/* Yearly Income Warnings */}
@@ -305,6 +320,7 @@ export function WishlistClient({
                                     paydayDate={paydayDate}
                                     currentLiquidity={currentLiquidity}
                                     targetDate={item.targetDate}
+                                    requiredMonthlySavings={item.requiredMonthlySavings}
                                 />
                                 <div className="flex items-center gap-3 px-2">
                                     <Button

@@ -12,8 +12,8 @@ export function Sparkline({ data, color = "#6366f1" }: SparklineProps) {
     const chartData = data.map((value, index) => ({ value, index }))
 
     return (
-        <div className="h-full w-full">
-            <ResponsiveContainer width="100%" height="100%">
+        <div className="h-full w-full min-h-[40px]">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <LineChart data={chartData}>
                     <Line
                         type="monotone"

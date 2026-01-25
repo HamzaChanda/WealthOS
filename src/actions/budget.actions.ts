@@ -124,16 +124,10 @@ export async function getBudgets(userId: string): Promise<BudgetWithStatus[]> {
         orderBy: { category: 'asc' }
     })
 
-    // Update spent for all budgets
+    // Calculate spent for all budgets without triggering a database write
     const budgetsWithStatus = await Promise.all(
         budgets.map(async (budget) => {
             const spent = await calculateSpent(userId, budget.category)
-
-            // Update database with latest spent
-            await prisma.budget.update({
-                where: { id: budget.id },
-                data: { spent }
-            })
 
             const percentUsed = budget.monthlyLimit > 0 ? (spent / budget.monthlyLimit) * 100 : 0
             const remaining = Math.max(0, budget.monthlyLimit - spent)

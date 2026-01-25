@@ -1,5 +1,4 @@
-'use client'
-
+import React, { useState, useEffect } from 'react'
 import { Rocket, TrendingUp, Target, Award, Zap } from 'lucide-react'
 import { formatCurrency, cn } from '@/lib/utils'
 import { SkillValueProjection, WorkStats } from '@/types'
@@ -106,6 +105,12 @@ export function CareerVelocityCard({
     annualCTC = 0,
     careerMonths = 4
 }: CareerVelocityCardProps) {
+    const [isMounted, setIsMounted] = useState(false)
+
+    useEffect(() => {
+        setIsMounted(true)
+    }, [])
+
     const getVelocityStatus = () => {
         if (projection.percentageIncrease > 10 || skillsCompleted > 2) return { color: 'success', label: 'Accelerating' }
         if (projection.percentageIncrease > 0 || skillsInProgress > 0) return { color: 'warning', label: 'Steady' }
@@ -192,43 +197,48 @@ export function CareerVelocityCard({
                         </span>
                     )}
                 </div>
-                <div className="h-32 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={incomeTrend}>
-                            <defs>
-                                <linearGradient id="incomeGradient" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.3} />
-                                    <stop offset="95%" stopColor="#06b6d4" stopOpacity={0} />
-                                </linearGradient>
-                            </defs>
-                            <XAxis
-                                dataKey="month"
-                                axisLine={false}
-                                tickLine={false}
-                                tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }}
-                            />
-                            <YAxis
-                                hide
-                                domain={['dataMin - 50000', 'dataMax + 50000']}
-                            />
-                            <Tooltip
-                                contentStyle={{
-                                    backgroundColor: 'rgba(0,0,0,0.8)',
-                                    border: '1px solid rgba(255,255,255,0.1)',
-                                    borderRadius: '8px',
-                                    fontSize: '12px'
-                                }}
-                                formatter={(value: any) => [formatCurrency(Number(value)), 'Projected']}
-                            />
-                            <Area
-                                type="monotone"
-                                dataKey="income"
-                                stroke="#06b6d4"
-                                strokeWidth={2}
-                                fill="url(#incomeGradient)"
-                            />
-                        </AreaChart>
-                    </ResponsiveContainer>
+                <div className="h-[200px] w-full overflow-hidden">
+                    {isMounted ? (
+                        <ResponsiveContainer width="100%" height="100%" minWidth={0} aspect={2}>
+                            <AreaChart data={incomeTrend}>
+                                <defs>
+                                    <linearGradient id="incomeGradient" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.3} />
+                                        <stop offset="95%" stopColor="#06b6d4" stopOpacity={0} />
+                                    </linearGradient>
+                                </defs>
+                                <XAxis
+                                    dataKey="month"
+                                    axisLine={false}
+                                    tickLine={false}
+                                    tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 10 }}
+                                />
+                                <YAxis
+                                    hide
+                                    domain={['dataMin - 50000', 'dataMax + 50000']}
+                                />
+                                <Tooltip
+                                    contentStyle={{
+                                        backgroundColor: 'rgba(0,0,0,0.8)',
+                                        border: '1px solid rgba(255,255,255,0.1)',
+                                        borderRadius: '8px',
+                                        fontSize: '12px'
+                                    }}
+                                    formatter={(value: any) => [formatCurrency(Number(value)), 'Projected']}
+                                />
+                                <Area
+                                    type="monotone"
+                                    dataKey="income"
+                                    stroke="#06b6d4"
+                                    strokeWidth={2}
+                                    fill="url(#incomeGradient)"
+                                    isAnimationActive={false}
+                                />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    ) : (
+                        <div className="w-full h-full bg-white/5 animate-pulse rounded-xl" />
+                    )}
                 </div>
             </div>
 

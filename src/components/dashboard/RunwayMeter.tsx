@@ -97,7 +97,7 @@ export function RunwayMeter({ data, className }: RunwayMeterProps) {
                         />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-4xl font-black text-white italic">{data.monthsOfRunway}</span>
+                        <span className="text-4xl font-black text-white italic">{isNaN(data.monthsOfRunway) ? 0 : data.monthsOfRunway}</span>
                         <span className="text-[9px] font-black text-zinc-500 uppercase tracking-tighter">Months</span>
                     </div>
                 </div>

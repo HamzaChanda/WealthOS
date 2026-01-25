@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { WishlistClient } from './WishlistClient'
-import { getDailyNetSavings } from '@/actions/wishlist.actions'
+import { getDailyNetSavings, calculateWishlistCountdown } from '@/actions/wishlist.actions'
 
 async function getUser() {
     return prisma.user.findFirst({ orderBy: { createdAt: 'desc' } })
@@ -16,10 +16,7 @@ export default async function WishlistPage() {
     const daysInMonth = endOfMonth.getDate()
 
     const [wishlist, transactions, workLogs] = await Promise.all([
-        prisma.wishlistItem.findMany({
-            where: { userId: user.id },
-            orderBy: [{ isPurchased: 'asc' }, { priority: 'asc' }]
-        }),
+        calculateWishlistCountdown(user.id),
         prisma.transaction.findMany({
             where: { userId: user.id, date: { gte: startOfMonth }, type: 'EXPENSE' }
         }),
@@ -51,7 +48,7 @@ export default async function WishlistPage() {
     // Calculate Real-Time Liquidity (Actual Income - All Expenses - Goal)
     const totalExpenses = transactions.reduce((sum: number, t: any) => sum + t.amount, 0)
 
-    // Fetch Income Transactions for "Actual In-Hand"
+    // Fetch Income Transactions for "Actual In-Hand" this month
     const incomeTransactions = await prisma.transaction.findMany({
         where: { userId: user.id, date: { gte: startOfMonth }, type: 'INCOME' }
     })
@@ -60,7 +57,16 @@ export default async function WishlistPage() {
     // Use Actual Income if available, otherwise Profile Salary
     const effectiveMonthlyIncome = totalActualIncome > 0 ? totalActualIncome : monthlyNetSalary
 
-    const currentLiquidity = effectiveMonthlyIncome - totalExpenses - (user.sideSavingsGoal ?? 0)
+    // Use all-time net balance from transactions
+    const { getTotalNetBalance } = await import('@/actions/financial.actions')
+    const transactionsNetBalance = await getTotalNetBalance(user.id)
+
+    // Fetch Total Asset Value (Equity/Others)
+    const { getTotalAssetValue } = await import('@/actions/assets.actions')
+    const assetValue = await getTotalAssetValue(user.id)
+
+    // Dynamic Liquidity = Transaction Balance + Asset Value
+    const currentLiquidity = transactionsNetBalance + assetValue
 
     // Get monthly savings status
     const { getMonthlySavingsStatus } = await import('@/actions/savings-tracker.actions')
@@ -71,9 +77,9 @@ export default async function WishlistPage() {
             userId={user.id}
             wishlist={wishlist}
             dailyNetSavings={dailyNetSavings}
-            monthlyIncome={monthlyNetSalary}
+            monthlyIncome={effectiveMonthlyIncome}
             monthlyExpenses={essentialExpenses} // Keep for "Ideal" projection
-            currentLiquidity={currentLiquidity} // New: Real-time status
+            currentLiquidity={currentLiquidity} // Dynamic cumulative balance
             savingsGoal={user.sideSavingsGoal ?? 0}
             annualCTC={user.annualCTC ?? 0}
             paydayDate={user.paydayDate || 7}

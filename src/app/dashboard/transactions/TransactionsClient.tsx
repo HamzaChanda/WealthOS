@@ -12,23 +12,24 @@ import {
     Search,
     Wallet,
     ArrowUp,
-    ArrowDown
+    ArrowDown,
+    Pencil
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
 import { TransactionForm } from '@/components/forms/TransactionForm'
 import { toast } from 'sonner'
-import { addTransaction } from '@/actions/financial.actions'
+import { addTransaction, updateTransaction, deleteTransaction } from '@/actions/financial.actions'
 import { formatCurrency, formatDate, cn } from '@/lib/utils'
+import { TransactionCategory, TransactionType } from '@/types'
 
 interface Transaction {
     id: string
     amount: number
     description: string
-    category: string
-    type: string
+    category: TransactionCategory
+    type: TransactionType
     isEssential: boolean
     date: Date
 }
@@ -42,11 +43,18 @@ interface TransactionsClientProps {
 export function TransactionsClient({ userId, transactions, monthlySalary }: TransactionsClientProps) {
     const router = useRouter()
     const [showForm, setShowForm] = useState(false)
+    const [editingTx, setEditingTx] = useState<Transaction | null>(null)
     const [filter, setFilter] = useState<'ALL' | 'INCOME' | 'EXPENSE'>('ALL')
 
     const handleSubmit = async (data: any) => {
-        const result = await addTransaction(userId, data) as any
+        let result: any
+        if (editingTx) {
+            result = await updateTransaction(userId, editingTx.id, data)
+        } else {
+            result = await addTransaction(userId, data)
+        }
         setShowForm(false)
+        setEditingTx(null)
         router.refresh()
 
         if (result?.burnoutAlert?.isAlert) {
@@ -78,6 +86,17 @@ export function TransactionsClient({ userId, transactions, monthlySalary }: Tran
         }
     }
 
+    const handleDelete = async (id: string) => {
+        if (!confirm('Are you sure you want to delete this transaction?')) return
+        try {
+            await deleteTransaction(userId, id)
+            toast.success('Transaction deleted')
+            router.refresh()
+        } catch (error) {
+            toast.error('Failed to delete transaction')
+        }
+    }
+
     const filteredTransactions = transactions.filter(t =>
         filter === 'ALL' || t.type === filter
     )
@@ -93,14 +112,14 @@ export function TransactionsClient({ userId, transactions, monthlySalary }: Tran
     const netBalance = totalIncome - totalExpense
 
     return (
-        <div className="main-with-sidebar space-y-8">
+        <div className="main-with-sidebar space-y-8 pb-10">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-xl font-medium">Transactions</h1>
                     <p className="text-sm text-muted-foreground">Manage your finances and analyze spending patterns.</p>
                 </div>
-                <Button onClick={() => setShowForm(true)} size="sm">
+                <Button onClick={() => setShowForm(true)} size="sm" className="w-full md:w-auto">
                     <Plus className="w-4 h-4 mr-1" /> Add Transaction
                 </Button>
             </div>
@@ -183,9 +202,9 @@ export function TransactionsClient({ userId, transactions, monthlySalary }: Tran
                             {filteredTransactions.map(tx => (
                                 <div
                                     key={tx.id}
-                                    className="group flex items-center justify-between p-4 px-6 hover:bg-accent/30 transition-colors"
+                                    className="group flex flex-col sm:flex-row sm:items-center justify-between p-5 sm:p-4 px-6 gap-4 sm:gap-0 hover:bg-accent/30 transition-colors border-b border-border/10 last:border-0"
                                 >
-                                    <div className="flex items-center gap-4">
+                                    <div className="flex items-center gap-4 flex-1">
                                         <div className={cn(
                                             "w-10 h-10 rounded-full flex items-center justify-center border",
                                             tx.type === 'INCOME' ? "bg-emerald-500/5 border-emerald-500/10" : "bg-rose-500/5 border-rose-500/10"
@@ -198,32 +217,47 @@ export function TransactionsClient({ userId, transactions, monthlySalary }: Tran
                                         </div>
                                         <div>
                                             <p className="text-sm font-medium">{tx.description}</p>
-                                            <div className="flex items-center gap-2 mt-0.5">
-                                                <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
+                                            <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                                                <span className="text-[10px] sm:text-xs text-muted-foreground uppercase tracking-wider font-medium">
                                                     {tx.category.replace('_', ' ')}
                                                 </span>
                                                 <span className="text-[10px] text-muted-foreground/50">•</span>
-                                                <span className="text-xs text-muted-foreground">
+                                                <span className="text-[10px] sm:text-xs text-muted-foreground">
                                                     {formatDate(new Date(tx.date))}
                                                 </span>
                                                 {tx.type === 'EXPENSE' && !tx.isEssential && (
-                                                    <Badge variant="outline" className="text-[10px] h-4 py-0 border-rose-500/30 text-rose-500/70 ml-1">
+                                                    <Badge variant="outline" className="text-[9px] h-4 py-0 border-rose-500/30 text-rose-500/70 ml-1">
                                                         LUXURY
                                                     </Badge>
                                                 )}
                                             </div>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-6">
+                                    <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-6 w-full sm:w-auto mt-2 sm:mt-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-white/5">
                                         <p className={cn(
-                                            "text-sm font-semibold tracking-tight",
-                                            tx.type === 'INCOME' ? "text-emerald-500" : "text-foreground"
+                                            "text-base sm:text-sm font-black tracking-tighter sm:tracking-tight",
+                                            tx.type === 'INCOME' ? "text-emerald-500" : "text-white"
                                         )}>
                                             {tx.type === 'INCOME' ? '+' : '-'}{formatCurrency(tx.amount)}
                                         </p>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <MoreVertical className="w-4 h-4 text-muted-foreground" />
-                                        </Button>
+                                        <div className="flex items-center gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-muted-foreground hover:text-white"
+                                                onClick={() => { setEditingTx(tx); setShowForm(true); }}
+                                            >
+                                                <Pencil className="w-4 h-4" />
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-muted-foreground hover:text-rose-500"
+                                                onClick={() => handleDelete(tx.id)}
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </Button>
+                                        </div>
                                     </div>
                                 </div>
                             ))}
@@ -237,13 +271,18 @@ export function TransactionsClient({ userId, transactions, monthlySalary }: Tran
                 <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
                     <Card className="w-full max-w-md border-border/50 shadow-2xl">
                         <CardHeader className="pb-4">
-                            <CardTitle className="text-lg">Add Transaction</CardTitle>
+                            <CardTitle className="text-lg">{editingTx ? 'Edit' : 'Add'} Transaction</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <TransactionForm
                                 onSubmit={handleSubmit}
-                                onClose={() => setShowForm(false)}
+                                onClose={() => { setShowForm(false); setEditingTx(null); }}
                                 monthlySalary={monthlySalary}
+                                initialData={editingTx ? {
+                                    ...editingTx,
+                                    category: editingTx.category as TransactionCategory,
+                                    type: editingTx.type as TransactionType
+                                } : undefined}
                             />
                         </CardContent>
                     </Card>
