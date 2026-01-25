@@ -13,7 +13,7 @@ export type SkillStatus = string
 export type LeaveType = 'SICK' | 'CASUAL' | 'VACATION' | 'WORK_FROM_HOME' | 'HOLIDAY'
 
 export type SuggestionType =
-    | 'SKILL_RECOMMENDATION' | 'SPENDING_ALERT' | 'SAVINGS_TIP'
+    | 'SKILL_RECOMMENDATION' | 'SPENDING_ALERT' | 'SAVINGS_TIP' 
     | 'CAREER_ADVICE' | 'PROJECT_SUGGESTION'
 
 export type TaskType = 'PROJECT' | 'LEARNING' | 'SIDE_HUSTLE' | 'OPEN_SOURCE'
