@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { addTransaction, getRecentTransactions } from '@/actions/financial.actions'
 import { calculateOpportunityCost } from '@/actions/wishlist.actions'
-import { TransactionCategory, TransactionType } from '@prisma/client'
+import { TransactionCategory, TransactionType } from '@/types'
+
+export const dynamic = 'force-dynamic'
 
 // GET /api/transactions?userId=xxx&limit=10
 export async function GET(request: NextRequest) {

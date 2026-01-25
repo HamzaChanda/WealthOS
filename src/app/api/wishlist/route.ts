@@ -6,6 +6,8 @@ import {
 } from '@/actions/wishlist.actions'
 import { getSkillImpact } from '@/actions/suggestions.actions'
 
+export const dynamic = 'force-dynamic'
+
 // GET /api/wishlist?userId=xxx
 export async function GET(request: NextRequest) {
     try {

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { generateSuggestions, getCareerAdvice } from '@/actions/suggestions.actions'
 
+export const dynamic = 'force-dynamic'
+
 // GET /api/suggestions?userId=xxx
 export async function GET(request: NextRequest) {
     try {

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { addOrUpdateSkill, getSkillProgress, logWorkDay, getWorkStats } from '@/actions/skills.actions'
 import { SkillCategory, SkillStatus, LeaveType } from '@/types'
 
+export const dynamic = 'force-dynamic'
+
 // GET /api/skills?userId=xxx
 export async function GET(request: NextRequest) {
     try {
