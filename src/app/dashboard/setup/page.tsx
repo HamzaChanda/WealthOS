@@ -3,6 +3,8 @@ import { getPrimaryUser } from '@/actions/user.actions'
 import SetupClient from './SetupClient'
 import { redirect } from 'next/navigation'
 
+export const dynamic = 'force-dynamic'
+
 export default async function SetupPage() {
     const { user } = await getPrimaryUser()
 

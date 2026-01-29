@@ -2,6 +2,8 @@ import { prisma } from '@/lib/prisma'
 import { WishlistClient } from './WishlistClient'
 import { getDailyNetSavings, calculateWishlistCountdown } from '@/actions/wishlist.actions'
 
+export const dynamic = 'force-dynamic'
+
 async function getUser() {
     return prisma.user.findFirst({ orderBy: { createdAt: 'desc' } })
 }

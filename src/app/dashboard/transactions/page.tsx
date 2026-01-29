@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma'
 import { TransactionsClient } from './TransactionsClient'
 
+export const dynamic = 'force-dynamic'
+
 async function getUser() {
     return prisma.user.findFirst({ orderBy: { createdAt: 'desc' } })
 }

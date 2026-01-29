@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/prisma'
 import { WorkLogClient } from './WorkLogClient'
 
+export const dynamic = 'force-dynamic'
+
 async function getUser() {
     return prisma.user.findFirst({ orderBy: { createdAt: 'desc' } })
 }

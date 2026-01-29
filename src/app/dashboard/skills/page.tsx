@@ -2,6 +2,8 @@ import { prisma } from '@/lib/prisma'
 import { SkillsClient } from './SkillsClient'
 import { getTaxonomyForRole } from '@/lib/constants/skill-taxonomy'
 
+export const dynamic = 'force-dynamic'
+
 async function getUser() {
     return prisma.user.findFirst({ orderBy: { createdAt: 'desc' } })
 }

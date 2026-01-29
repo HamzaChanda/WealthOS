@@ -28,6 +28,8 @@ import { getTaxonomyForRole, SkillNodeData } from '@/lib/constants/skill-taxonom
 import { getPrimaryUser } from '@/actions/user.actions'
 import { getDashboardIntelligenceBatch } from '@/actions/dashboard.actions'
 
+export const dynamic = 'force-dynamic'
+
 export default async function DashboardPage() {
     const { user } = await getPrimaryUser()
 
