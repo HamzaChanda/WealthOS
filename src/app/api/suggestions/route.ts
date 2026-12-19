@@ -34,13 +34,13 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'userId is required' }, { status: 400 })
         }
 
-        if (type === 'career') {
-            const advice = await getCareerAdvice(userId)
-            return NextResponse.json(advice)
+        const advice = type === 'career'
+            ? await getCareerAdvice(userId)
+            : await generateSuggestions(userId)
+        if (!advice) {
+            return NextResponse.json({ error: 'Failed to generate suggestions' }, { status: 500 })
         }
-
-        const suggestions = await generateSuggestions(userId)
-        return NextResponse.json(suggestions)
+        return NextResponse.json(advice)
     } catch (error) {
         console.error('Suggestions API error:', error)
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

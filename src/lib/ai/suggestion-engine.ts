@@ -1,12 +1,10 @@
 'use server'
 
-import { GoogleGenerativeAI } from "@google/generative-ai"
+import { generateStructuredReply } from "./openrouter"
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { getStartOfMonth } from '@/lib/utils'
-import { AISuggestionSchema, AISuggestion } from "./schemas"
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!)
+import { AISuggestionSchema, AISuggestion, CareerAdviceSchema } from "./schemas"
 
 interface UserData {
     salary: number
@@ -20,22 +18,6 @@ interface UserData {
     targetDate?: Date
     currentDailyNetSavings: number
     netLiquidity: number // Assets - Current Month Deficit
-}
-
-interface SuggestionResponse {
-    projectSuggestion: {
-        name: string
-        description: string
-        skills: string[]
-        estimatedHours: number
-        marketValueIncrease: string
-    }
-    savingTip: {
-        tip: string
-        potentialSavings: number
-    }
-    studyHoursToEarn: number
-    motivationalMessage: string
 }
 
 import { getSubscriptionLeakageReport } from "@/actions/subscription.actions"
@@ -129,9 +111,6 @@ export async function getPersonalizedSuggestions(userId: string): Promise<AISugg
             netLiquidity: (topWishlistItem as any)?.liquidBalance // This was added to the return object in my previous step but let me verify. Actually, calculateWishlistCountdown returns several things.
         }
 
-        // Call Gemini API
-        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" })
-
         // Calculate realistic discretionary income after essential living costs
         const netDiscretionaryIncome = Math.max(0, monthlyNetSalary - essentialExpenses - user.sideSavingsGoal)
 
@@ -193,42 +172,29 @@ IMPORTANT: Return ONLY a valid JSON object in this exact format (no markdown, no
 }
 `
 
-        const result = await model.generateContent(prompt)
-        const responseText = result.response.text()
+        const suggestion = await generateStructuredReply(prompt, AISuggestionSchema)
 
+        // Save to database with proper error handling
         try {
-            const jsonMatch = responseText.match(/\{[\s\S]*\}/)
-            const rawJson = jsonMatch ? JSON.parse(jsonMatch[0]) : null
-
-            if (!rawJson) throw new Error("No JSON found in AI response")
-
-            const suggestion = AISuggestionSchema.parse(rawJson)
-
-            // Save to database with proper error handling
-            try {
-                const savedSuggestion = await prisma.aISuggestion.create({
-                    data: {
-                        userId,
-                        type: 'PROJECT_SUGGESTION',
-                        title: suggestion.projectSuggestion.name,
-                        content: JSON.stringify(suggestion),
-                        priority: 'HIGH',
-                        context: { userData: userData as any },
-                        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-                    }
-                })
-                console.log('[AI Suggestion] Successfully saved to DB:', savedSuggestion.id)
-            } catch (dbError) {
-                console.error('[AI Suggestion] Failed to save to database:', dbError)
-                // Continue returning the suggestion even if DB save fails
-            }
-
-            revalidatePath('/')
-            return suggestion
-        } catch (parseError) {
-            console.error('[AI Suggestion] Schema Validation Failed:', parseError)
-            return null
+            const savedSuggestion = await prisma.aISuggestion.create({
+                data: {
+                    userId,
+                    type: 'PROJECT_SUGGESTION',
+                    title: suggestion.projectSuggestion.name,
+                    content: JSON.stringify(suggestion),
+                    priority: 'HIGH',
+                    context: { userData: userData as any },
+                    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+                }
+            })
+            console.log('[AI Suggestion] Successfully saved to DB:', savedSuggestion.id)
+        } catch (dbError) {
+            console.error('[AI Suggestion] Failed to save to database:', dbError)
+            // Continue returning the suggestion even if DB save fails
         }
+
+        revalidatePath('/')
+        return suggestion
     } catch (error) {
         console.error('Error generating suggestions:', error)
         return null
@@ -246,8 +212,6 @@ export async function getWeeklyCareerAdvice(userId: string) {
         })
 
         if (!user) throw new Error("User not found")
-
-        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" })
 
         const skillsData = user.skillLogs.map((s: any) => ({
             name: s.skillName,
@@ -289,15 +253,7 @@ Return as JSON:
 }
 `
 
-        const result = await model.generateContent(prompt)
-        const responseText = result.response.text()
-
-        const jsonMatch = responseText.match(/\{[\s\S]*\}/)
-        if (jsonMatch) {
-            return JSON.parse(jsonMatch[0])
-        }
-
-        return null
+        return await generateStructuredReply(prompt, CareerAdviceSchema)
     } catch (error) {
         console.error('Error generating career advice:', error)
         return null

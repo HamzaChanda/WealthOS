@@ -17,3 +17,15 @@ export const AISuggestionSchema = z.object({
 });
 
 export type AISuggestion = z.infer<typeof AISuggestionSchema>;
+
+export const CareerAdviceSchema = z.object({
+    skillGaps: z.array(z.string()),
+    weeklyGoals: z.array(z.object({
+        goal: z.string(),
+        timeRequired: z.string(),
+        priority: z.string(),
+    })),
+    potentialSalaryIncrease: z.string(),
+    networkingAction: z.string(),
+    progressAssessment: z.string(),
+});
